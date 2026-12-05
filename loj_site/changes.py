@@ -1,0 +1,184 @@
+"""変更の一覧（B）と一言。
+
+loj-view の試作 changes.py から移したもの。版とその基礎の版（basedOn）の本文を比べ、
+変わった構造単位の一覧を作る。表の行は`key`で、項は条と項番号で突き合わせる。一覧から、
+変更が小さいときだけ一言の文を作る。
+
+位置と`key`による突き合わせであり、条の同一性や改正法による改正箇所を示すものではない。
+一言は改正の内容の機械的な言い換えで、改正の趣旨は書かない（編集の層 loj-notes で補う）。
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+MARK = re.compile(r"^<!--\s*loj:([a-z-]+)(.*?)-->\s*$")
+ATTR = re.compile(r"(\w+)=(\S+)")
+SMALL = 3          # これ以下の変更なら一言を機械で作る
+
+
+@dataclass
+class Row:
+    article: str
+    table: str
+    key: str
+    cells: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Para:
+    article: str
+    number: str
+    text: str
+
+
+def parse(md: str):
+    """本文の条・項・表の行を取り出す。項の文は表を除いた本文。"""
+    article, para, table, row, cell = None, None, None, None, None
+    paras: dict[tuple, Para] = {}
+    rows: dict[tuple, Row] = {}
+    order: list[tuple] = []
+    for line in md.splitlines():
+        if line.startswith("## "):
+            article = line[3:].strip()
+            continue
+        m = MARK.match(line)
+        if m:
+            kind, attrs = m.group(1), dict(ATTR.findall(m.group(2)))
+            if kind == "paragraph":
+                para = Para(article, attrs.get("number", ""), "")
+                paras[(article, para.number)] = para
+                order.append(("p", article, para.number))
+            elif kind == "end-paragraph":
+                para = None
+            elif kind == "table":
+                table = attrs.get("number", "1")
+            elif kind == "end-table":
+                table = None
+            elif kind == "row":
+                row = Row(article, table, attrs["key"])
+                rows[(article, table, row.key)] = row
+                order.append(("r", article, table, row.key))
+            elif kind == "end-row":
+                row = None
+            elif kind == "cell":
+                cell = []
+            elif kind == "end-cell":
+                row.cells.append("".join(cell))
+                cell = None
+            continue
+        if cell is not None:
+            cell.append(line)
+        elif para is not None and table is None:
+            para.text += line
+    return paras, rows, order
+
+
+def para_label(article: str, number: str) -> str:
+    return f"{article}第{kanji(int(number))}項" if number.isdigit() else article
+
+
+def kanji(n: int) -> str:
+    d = "〇一二三四五六七八九"
+    if n < 10:
+        return d[n]
+    if n < 20:
+        return "十" + (d[n % 10] if n % 10 else "")
+    return d[n // 10] + "十" + (d[n % 10] if n % 10 else "")
+
+
+def changes(old_md: str, new_md: str) -> list[dict]:
+    """変更の一覧。各項目は op（add／delete／replace）と、単位の種類・位置・前後の内容。"""
+    op_, or_, _ = parse(old_md)
+    np_, nr_, norder = parse(new_md)
+    out = []
+    for k, p in np_.items():
+        if k not in op_:
+            out.append({"op": "add", "unit": "paragraph", "article": p.article, "number": p.number, "after": p.text})
+        elif op_[k].text != p.text:
+            out.append({"op": "replace", "unit": "paragraph", "article": p.article, "number": p.number,
+                        "before": op_[k].text, "after": p.text})
+    for k, p in op_.items():
+        if k not in np_:
+            out.append({"op": "delete", "unit": "paragraph", "article": p.article, "number": p.number, "before": p.text})
+    for k, r in nr_.items():
+        if k not in or_:
+            pos = norder.index(("r",) + k)
+            prev = norder[pos - 1] if pos and norder[pos - 1][0] == "r" else None
+            nxt = norder[pos + 1] if pos + 1 < len(norder) and norder[pos + 1][0] == "r" else None
+            out.append({"op": "add", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
+                        "after": r.cells,
+                        "previous": nr_[prev[1:]].cells[0] if prev else None,
+                        "next": nr_[nxt[1:]].cells[0] if nxt else None})
+        elif or_[k].cells != r.cells:
+            out.append({"op": "replace", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
+                        "before": or_[k].cells, "after": r.cells})
+    for k, r in or_.items():
+        if k not in nr_:
+            out.append({"op": "delete", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
+                        "before": r.cells})
+    return out
+
+
+def phrase(c: dict) -> str:
+    """一つの変更を文にする。表の行は一つ目の欄を名前、二つ目の欄を括弧書きにする。"""
+    if c["unit"] == "row":
+        where = f"{c['article']}の表"
+        if c["op"] == "add":
+            return f"{where}に「{c['after'][0]}」（{c['after'][1]}）を加える" if len(c["after"]) > 1 else f"{where}に「{c['after'][0]}」を加える"
+        if c["op"] == "delete":
+            return f"{where}から「{c['before'][0]}」（{c['before'][1]}）を削る" if len(c["before"]) > 1 else f"{where}から「{c['before'][0]}」を削る"
+        b, a = c["before"], c["after"]
+        changed = [i for i in range(max(len(a), len(b))) if (b[i:i + 1] or [""])[0] != (a[i:i + 1] or [""])[0]]
+        if changed == [1]:
+            return f"{where}の「{a[0]}」を「{b[1]}」から「{a[1]}」に改める"
+        if 0 in changed:
+            return f"{where}の「{b[0]}」を「{a[0]}」に改める"
+        return f"{where}の「{a[0]}」を改める"
+    label = para_label(c["article"], c["number"])
+    return {"add": f"{label}を加える", "delete": f"{label}を削る", "replace": f"{label}を改める"}[c["op"]]
+
+
+def name_with_date(cells: list[str]) -> str:
+    return f"「{cells[0]}」（{cells[1]}）" if len(cells) > 1 else f"「{cells[0]}」"
+
+
+def headline(cs: list[dict]) -> str | None:
+    """変更が小さいときだけ一言を作る。大きければ None（題名と数で代える。編集の層で補う）。
+
+    同じ表への行の追加（または削除）が続くときは、一つの文にまとめる。
+    """
+    if not cs or len(cs) > SMALL:
+        return None
+    parts: list[str] = []
+    i = 0
+    while i < len(cs):
+        c = cs[i]
+        if c["unit"] == "row" and c["op"] in ("add", "delete"):
+            group = [c]
+            while (i + len(group) < len(cs) and cs[i + len(group)]["unit"] == "row"
+                   and cs[i + len(group)]["op"] == c["op"] and cs[i + len(group)]["article"] == c["article"]):
+                group.append(cs[i + len(group)])
+            if len(group) > 1:
+                side = "after" if c["op"] == "add" else "before"
+                names = "".join(name_with_date(g[side]) for g in group)
+                verb = f"に{names}を加える" if c["op"] == "add" else f"から{names}を削る"
+                parts.append(f"{c['article']}の表{verb}")
+                i += len(group)
+                continue
+        parts.append(phrase(c))
+        i += 1
+    return "、".join(parts) + "。"
+
+
+def summary(cs: list[dict]) -> str:
+    """概要: 条ごとに変わった単位の数。"""
+    by = {}
+    for c in cs:
+        by.setdefault(c["article"], []).append(c["op"])
+    parts = []
+    for art, ops in by.items():
+        counts = {o: ops.count(o) for o in ("add", "replace", "delete") if o in ops}
+        parts.append(art + "（" + "・".join(f"{ {'add': '追加', 'replace': '変更', 'delete': '削除'}[o]}{n}" for o, n in counts.items()) + "）")
+    return "、".join(parts)
+

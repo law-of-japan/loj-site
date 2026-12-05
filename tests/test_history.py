@@ -1,0 +1,68 @@
+"""版の選び方・並べ方と、今の版の試験。"""
+
+from __future__ import annotations
+
+import datetime as dt
+import unittest
+
+from loj_site import history as h
+
+
+def rev(rid, date, based_on=None, **extra):
+    r = {"id": rid, "status": "active", "basedOn": based_on,
+         "effective": {"state": "date", "precision": "day", "value": date}}
+    r.update(extra)
+    return r
+
+
+class Select(unittest.TestCase):
+    def test_order_by_date_then_based_on(self):
+        hist = {"revisions": [
+            rev("c", "2000-01-01", "b"),
+            rev("b", "2000-01-01", "a"),       # 同日: basedOn の先後を守る
+            rev("a", "1990-01-01"),
+        ]}
+        self.assertEqual([r["id"] for r in h.select(hist).listed], ["a", "b", "c"])
+
+    def test_excluded_revisions(self):
+        hist = {"revisions": [
+            rev("a", "1990-01-01"),
+            rev("x", "2000-01-01", "a", status="retracted"),
+            {"id": "y", "status": "active", "basedOn": "a",
+             "effective": {"state": "unknown", "raw": "政令で定める日"}},
+            rev("z", "2001-01-01", "a", applicability={"state": "conditions", "conditions": [{"text": "条件"}]}),
+        ]}
+        plan = h.select(hist)
+        self.assertEqual([r["id"] for r in plan.listed], ["a"])
+        self.assertEqual([r["id"] for r, _ in plan.unlisted], ["x", "y", "z"])
+
+    def test_cycle_on_same_day_is_an_error(self):
+        hist = {"revisions": [rev("a", "2000-01-01", "b"), rev("b", "2000-01-01", "a")]}
+        with self.assertRaises(ValueError):
+            h.select(hist)
+
+    def test_derived_date_is_confirmed(self):
+        eff = {"state": "derived", "value": "2019-05-01",
+               "base": {"state": "date", "precision": "day", "value": "2017-12-13"}}
+        self.assertTrue(h.is_confirmed_date(eff))
+        self.assertFalse(h.is_confirmed_date({"state": "date", "precision": "month", "value": "2019-05"}))
+
+
+class Current(unittest.TestCase):
+    def setUp(self):
+        self.plan = h.select({"revisions": [
+            rev("a", "1990-01-01"), rev("b", "2000-01-01", "a"), rev("c", "2099-01-01", "b"),
+        ]})
+
+    def test_latest_in_force(self):
+        self.assertEqual(h.current(self.plan, dt.date(2026, 12, 6))["id"], "b")
+
+    def test_on_effective_day(self):
+        self.assertEqual(h.current(self.plan, dt.date(2000, 1, 1))["id"], "b")
+
+    def test_before_enactment(self):
+        self.assertIsNone(h.current(self.plan, dt.date(1989, 12, 31)))
+
+
+if __name__ == "__main__":
+    unittest.main()
