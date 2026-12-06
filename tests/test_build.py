@@ -82,7 +82,7 @@ class HolidaySite(unittest.TestCase):
                 self.assertEqual(head.count('const KEY = "loj-theme"'), 1)
                 self.assertLess(head.index("loj-theme"), head.index("site.css"))
                 self.assertEqual(html.count(button), 1)
-                self.assertIn('<span class="theme-text">テーマ</span>', html)
+                self.assertNotIn('theme-text', html)  # the button shows the icon only
                 self.assertNotIn("aria-pressed=", html)  # the script sets it
                 self.assertLess(html.index(button), html.index("window.lojTheme.connectAll();"))
 
