@@ -191,14 +191,19 @@ def headline(cs: list[dict]) -> str | None:
 
 
 def summary(cs: list[dict]) -> str:
-    """概要: 条ごとに変わった単位の数。"""
+    """概要: 条ごとに変わった単位の数（例: 第二条（追加2））。
+
+    名前が括弧で終わるとき（附則が二つ以上あるときの区別の名前）は、括弧を重ねず「：」で続ける
+    （例: 附則（制定附則）：変更1）。
+    """
     by = {}
     for c in cs:
         by.setdefault(where(c), []).append(c["op"])
     parts = []
     for art, ops in by.items():
         counts = {o: ops.count(o) for o in ("add", "replace", "delete") if o in ops}
-        parts.append(art + "（" + "・".join(f"{ {'add': '追加', 'replace': '変更', 'delete': '削除'}[o]}{n}" for o, n in counts.items()) + "）")
+        text = "・".join(f"{ {'add': '追加', 'replace': '変更', 'delete': '削除'}[o]}{n}" for o, n in counts.items())
+        parts.append(f"{art}：{text}" if art.endswith("）") else f"{art}（{text}）")
     return "、".join(parts)
 
 

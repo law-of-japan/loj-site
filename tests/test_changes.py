@@ -85,7 +85,17 @@ class SupplementChanges(unittest.TestCase):
     def test_note_when_two_supplements(self):
         cs = c.changes(supp("１　施行する。"), supp("１　改めて施行する。"), head="附則", note="制定附則")
         self.assertEqual(c.headline(cs), "附則第一項（制定附則）を改める。")
-        self.assertEqual(c.summary(cs), "附則（制定附則）（変更1）")
+        self.assertEqual(c.summary(cs), "附則（制定附則）：変更1")
+
+    def test_appendix_group(self):
+        """別表等の組は、組の名前（`head`）を条の外の項・表の名前とする。"""
+        cs = c.changes(supp("１　a"), supp("１　b"), head="別表第一")
+        self.assertEqual(c.headline(cs), "別表第一第一項を改める。")
+        self.assertEqual(c.summary(cs), "別表第一（変更1）")
+        rows = law(BASE).replace("## 第二条\n", "# 別表第一\n")
+        cs = c.changes(rows, law(BASE + [("c", "海の日", "七月二十日")]).replace("## 第二条\n", "# 別表第一\n"),
+                       head="別表第一")
+        self.assertEqual(c.headline(cs), "別表第一の表に「海の日」（七月二十日）を加える。")
 
     def test_main_paragraph_outside_article(self):
         cs = c.changes(supp("１　a"), supp("１　b"))
