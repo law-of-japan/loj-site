@@ -192,5 +192,61 @@ class HolidaySiteLong(unittest.TestCase):
         self.assertLess(current, fold)
 
 
+class UndatedLawSite(unittest.TestCase):
+    """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。"""
+
+    RID = "18960427-law-89"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp(prefix="loj-root-")
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        os.makedirs(os.path.join(cls.root, cls.RID))
+        with open(os.path.join(cls.root, cls.RID, "history.yaml"), "w", encoding="utf-8") as f:
+            f.write(f"""schemaVersion: loj-history/v1alpha1
+record:
+  id: {cls.RID}
+  label: 民法
+sources: []
+relations: []
+revisions:
+- id: 7m3x9k2t
+  label: 制定時
+  origin: enactment
+  effective:
+    state: unknown
+    reason: 施行期日を定める勅令と未照合
+  status: active
+coverage:
+  state: unconfirmed
+""")
+        os.makedirs(os.path.join(cls.root, "loj-registry", "records"))
+        with open(os.path.join(cls.root, "loj-registry", "records", f"{cls.RID}.yaml"), "w", encoding="utf-8") as f:
+            f.write(f"schemaVersion: loj-registry/v1alpha1\nid: {cls.RID}\nlabel: 民法（明治二十九年法律第八十九号）\n")
+        cfg = b.Config("https://example.org", "/base", "テスト", [cls.RID])
+        b.build(cls.root, cls.out, cfg, dt.date(2026, 12, 6))
+        with open(os.path.join(cls.out, "laws", cls.RID, "index.html"), encoding="utf-8") as f:
+            cls.html = f.read()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+        shutil.rmtree(cls.out, ignore_errors=True)
+
+    def test_title_and_number_from_registry(self):
+        self.assertIn("<title>民法（明治二十九年法律第八十九号）", self.html)
+        self.assertIn('<p class="sub">明治二十九年法律第八十九号</p>', self.html)
+
+    def test_no_revision_notice(self):
+        self.assertIn("条文をまだ載せていない", self.html)
+        self.assertNotIn("今の条文まで揃っていない", self.html)
+        self.assertNotIn("<h2>改正の年表</h2>", self.html)
+        self.assertNotIn("原文の題名", self.html)
+
+    def test_no_date_page(self):
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "at")))
+        self.assertNotIn(f'href="/base/laws/{self.RID}/at/"', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()

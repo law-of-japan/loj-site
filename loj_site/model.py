@@ -131,17 +131,20 @@ class Law:
         """表示の題名。登録台帳の`label`（今の字体）から番号の括弧書きを除いたもの。"""
         label = self.record.get("label") or ""
         name = re.sub(r"（[^（）]*）$", "", label).strip()
-        return name or self.original_title
+        return name or self.original_title or self.rid
 
     @property
     def original_title(self) -> str:
-        """今の版の題名（原典の字体のまま）。"""
-        return self.current.title if self.current else self.rid
+        """今の版の題名（原典の字体のまま）。今の版がないときは空。"""
+        return self.current.title if self.current else ""
 
     @property
     def number(self) -> str:
-        r = self.history.get("record", {})
-        return r.get("label", "")
+        """法令番号。登録台帳の`label`（今の字体）の末尾の括弧書き。ないときは履歴の`record.label`。"""
+        m = re.search(r"（([^（）]*)）$", self.record.get("label") or "")
+        if m:
+            return m.group(1)
+        return self.history.get("record", {}).get("label", "")
 
     def rev(self, rev_id: str) -> Rev | None:
         return next((r for r in self.revs if r.id == rev_id), None)
