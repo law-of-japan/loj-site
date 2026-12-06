@@ -41,7 +41,7 @@
   }
 
   function connect(button) {
-    if (!button || "themeConnected" in button.dataset) return;  // the mark is "", which is falsy
+    if (!button || "themeConnected" in button.dataset) return;  // 接続済みの印は空文字であり偽になるので、inで確かめる
     button.dataset.themeConnected = "";
     state(button);
     button.addEventListener("click", () => {

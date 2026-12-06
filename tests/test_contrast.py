@@ -93,6 +93,8 @@ NON_TEXT_PAIRS = [
     ("--border", "--paper", "入力欄・チップの枠"), ("--border", "--bg", "入力欄の枠（地）"),
     ("--accent", "--paper", "ボタンの枠"), ("--ok", "--paper", "帯の枠（同じ）"), ("--warn", "--paper", "帯・LoJによる要約の枠"),
     ("--accent", "--bg", "年表の今の版の印"), ("--button", "--paper", "配色の切替の枠"),
+    ("--button-hover", "--button-hover-bg", "配色の切替の枠（hover）"),
+    ("--button-active", "--button-active-bg", "配色の切替の枠（押下）"),
 ]
 
 

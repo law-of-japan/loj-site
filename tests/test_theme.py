@@ -141,7 +141,7 @@ class ThemeBehavior(unittest.TestCase):
         self.assertEqual(self.run_probe(media("true") + storage("'light'"), clicks(2)), ("light", "false", "light"))
 
     def test_one_click_switches_once_after_connecting_again(self):
-        # connectAll runs again on a storage event and on a change of the system: a button must not get two listeners
+        # connectAllはstorageイベントやシステムの配色の変更で再び呼ばれる。1回の押下では1回だけ切り替わる
         after = ("window.dispatchEvent(new StorageEvent('storage',{key:'other'}));window.lojTheme.connectAll();"
                  + clicks(1))
         self.assertEqual(self.run_probe(media("false") + storage("null"), after), ("dark", "true", "dark"))
