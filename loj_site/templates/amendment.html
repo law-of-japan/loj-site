@@ -15,9 +15,9 @@
   <h2>何が変わったか</h2>
   <p class="headline-big">{{ rev.headline.text }}</p>
   {% if rev.headline.by == "notes" %}
-  <p class="by-note"><span class="by notes">LoJによる要約</span>本文ではありません。{% if rev.headline.sources %}出典: {% for s in rev.headline.sources %}<a class="ext" href="{{ s.uri }}" rel="noopener">{{ s.title }}</a>{% if not loop.last %}、{% endif %}{% endfor %}{% endif %}</p>
+  <p class="by-note"><span class="by notes">LoJによる要約</span>{% if rev.headline.sources %}出典: {% for s in rev.headline.sources %}<a class="ext" href="{{ s.uri }}" rel="noopener">{{ s.title }}</a>{% if not loop.last %}、{% endif %}{% endfor %}{% endif %}</p>
   {% elif rev.headline.by == "machine" %}
-  <p class="by-note"><span class="by machine">本文の比較から自動で作成</span>改正前と改正後の本文を比べて作った文です。</p>
+  <p class="by-note"><span class="by machine">本文の比較から自動で作成</span></p>
   {% endif %}
   <p class="summary">変わった箇所: {{ rev.summary }}</p>
 </section>
@@ -35,7 +35,7 @@
 
 <section class="block">
   <h2>新旧対照</h2>
-  <p class="note">改正の前（{{ jp(rev.prev.date) }}施行の版）と後（{{ jp(rev.date) }}施行の版）の本文を、条・項の番号と表の行で突き合わせて比べたものです。改正法の改正規定そのものではありません。変わった文字に色を付けています。</p>
+  <p class="note">改正の前後の本文を比べたもので、改正法の改正規定そのものではありません。</p>
   {% for c in compare %}
   <div class="cmp">
     <h3>{{ c.label }}{% if c.state == "added" %} <span class="chip add">新設</span>{% elif c.state == "deleted" %} <span class="chip del">削除</span>{% endif %}</h3>

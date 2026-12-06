@@ -73,7 +73,6 @@
 
 <section class="block">
   <h2>改正の年表</h2>
-  <p class="note">施行日の新しい順に並べています。それぞれの改正で何が変わったかは、改正のページで新旧を比べられます。</p>
   <ol class="timeline">
     {% for r in recent %}{{ timeline_item(r) }}{% endfor %}
   </ol>
@@ -92,7 +91,7 @@
     {% if law.original_title != law.title %}
     <div><dt>原文の題名</dt><dd>{{ law.original_title }}</dd></div>
     {% endif %}
-    <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed %}（制定から今の条文までの改正をすべて収録したことを、日本法令索引等と照らして確かめた日）{% endif %}</dd></div>
+    <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed %}（制定から今の条文までの改正をすべて収録）{% endif %}</dd></div>
     <div><dt>引用・確認</dt><dd>{% if cur %}<a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a><br>{% endif %}<a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></dd></div>
   </dl>
 </section>

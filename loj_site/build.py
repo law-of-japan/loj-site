@@ -61,15 +61,14 @@ def load_registry(root: str) -> dict[str, dict]:
 
 
 class Site:
-    def __init__(self, cfg: Config, out: str, today: dt.date, built: dt.datetime):
-        self.cfg, self.out, self.today, self.built = cfg, out, today, built
+    def __init__(self, cfg: Config, out: str, today: dt.date):
+        self.cfg, self.out, self.today = cfg, out, today
         self.env = Environment(loader=PackageLoader("loj_site", "templates"),
                                autoescape=select_autoescape(["html", "xml"]),
                                trim_blocks=True, lstrip_blocks=True)
         with open(os.path.join(HERE, "assets", "theme.js"), encoding="utf-8") as f:
             theme_js = f.read()  # inlined into <head>, so that the chosen scheme applies before the page is drawn
-        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, cfg=cfg, today=today, built=built,
-                                theme_js=theme_js)
+        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, cfg=cfg, today=today, theme_js=theme_js)
         self.sitemap: list[str] = []
 
     def page(self, template: str, parts: list[str], index: bool, **ctx):
@@ -165,7 +164,6 @@ def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, d
 
 
 def build(root: str, out: str, cfg: Config, today: dt.date):
-    built = dt.datetime.now(JST).replace(microsecond=0)
     registry = load_registry(root)
     notes = os.path.join(root, "loj-notes")
     laws = [model.load_law(root, rid, registry, notes if os.path.isdir(notes) else None, today)
@@ -174,7 +172,7 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
     if os.path.isdir(out):
         shutil.rmtree(out)
     os.makedirs(out)
-    site = Site(cfg, out, today, built)
+    site = Site(cfg, out, today)
 
     for law in laws:
         build_law(site, law, registry)

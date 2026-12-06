@@ -33,7 +33,7 @@
 
 <section class="block">
   <h2>この{{ '条' if unit.node.kind == 'article' else '項' }}の変遷</h2>
-  <p class="note">同じ番号の{{ '条' if unit.node.kind == 'article' else '項' }}の中身が変わった版だけを並べています。番号で対応させたもので、条の繰上げ・繰下げ等で別の条になったかどうかは判断していません。特定の時点の条文を引用するときは、版に固定したリンクを使ってください。</p>
+  <p class="note">番号で対応させたもので、{{ '条' if unit.node.kind == 'article' else '項' }}の移動は考えていません。</p>
   <ol class="timeline">
     {% for h in history|reverse %}
     <li class="{{ 'is-here' if h.rev.id == here_id else '' }}">
@@ -51,6 +51,6 @@
 
 <section class="block">
   <h2>出典</h2>
-  <p>この条文は、<a href="{{ u('laws', law.rid, 'v', rev.id) }}">{{ jp(rev.date) }}施行の版</a>の本文です。官報等の出典と照合の状態は、版のページの「出典」にあります。</p>
+  <p>出典と照合の状態は、<a href="{{ u('laws', law.rid, 'v', rev.id) }}#sources">{{ jp(rev.date) }}施行の版</a>のページにあります。</p>
 </section>
 {% endblock %}
