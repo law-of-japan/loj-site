@@ -269,7 +269,8 @@ def rev_changes(base: Rev, rev: Rev) -> list[dict]:
     for d in rev.docs + base.docs:              # 名前は新しい版の文書による。削られた組だけ基礎の版による
         docs.setdefault(d.scope, d)
     out: list[dict] = []
-    for scope in list(rev.texts) + [s for s in base.texts if s not in rev.texts]:
+    scopes = list(rev.texts) + [s for s in base.texts if s not in rev.texts]
+    for scope in sorted(scopes, key=lambda s: s != "main"):      # 本則を先に。残りは現れた順
         doc = docs.get(scope)
         if doc is None or doc.scope == "main":
             head, note = "", ""
