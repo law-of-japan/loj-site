@@ -218,7 +218,7 @@ revisions:
     reason: 施行期日を定める勅令と未照合
   status: active
 coverage:
-  state: unconfirmed
+  state: confirmed
 """)
         os.makedirs(os.path.join(cls.root, "loj-registry", "records"))
         with open(os.path.join(cls.root, "loj-registry", "records", f"{cls.RID}.yaml"), "w", encoding="utf-8") as f:
@@ -242,6 +242,15 @@ coverage:
         self.assertNotIn("今の条文まで揃っていない", self.html)
         self.assertNotIn("<h2>改正の年表</h2>", self.html)
         self.assertNotIn("原文の題名", self.html)
+
+    def test_not_indexed_without_revisions(self):
+        """収録が揃っていると記録されていても、載せる版がなければ検索エンジンに載せない。"""
+        self.assertIn("noindex", self.html)
+        self.assertNotIn(f"/laws/{self.RID}/", self.read_sitemap())
+
+    def read_sitemap(self):
+        with open(os.path.join(self.out, "sitemap.xml"), encoding="utf-8") as f:
+            return f.read()
 
     def test_no_date_page(self):
         self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "at")))

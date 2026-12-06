@@ -93,7 +93,7 @@ class Site:
 
 def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     base = ["laws", law.rid]
-    idx = law.confirmed                     # 今の条文まで揃った法令だけ検索エンジンに載せる
+    idx = law.confirmed and bool(law.revs)  # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる
     cur = law.current
     amendments = [r for r in law.revs if r.relation]
     url = site.cfg.url
