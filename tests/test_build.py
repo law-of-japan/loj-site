@@ -126,11 +126,12 @@ class HolidaySiteLong(unittest.TestCase):
     def setUpClass(cls):
         cls.out = tempfile.mkdtemp(prefix="loj-site-")
         cfg = b.Config("https://example.org", "/base", "テスト", [LAW])
-        limit, b.FULL_TEXT_LIMIT = b.FULL_TEXT_LIMIT, 0
+        limit, recent = b.FULL_TEXT_LIMIT, b.RECENT_REVISIONS
+        b.FULL_TEXT_LIMIT, b.RECENT_REVISIONS = 0, 1
         try:
             b.build(ROOT, cls.out, cfg, dt.date(2019, 6, 1))
         finally:
-            b.FULL_TEXT_LIMIT = limit
+            b.FULL_TEXT_LIMIT, b.RECENT_REVISIONS = limit, recent
         with open(os.path.join(cls.out, "laws", LAW, "index.html"), encoding="utf-8") as f:
             cls.html = f.read()
 
@@ -152,6 +153,13 @@ class HolidaySiteLong(unittest.TestCase):
         self.assertLess(notice, html.index("<h2>目次</h2>"))
         self.assertIn('href="/base/laws/19480720-law-178/amendments/20180620-law-57/"', html[notice:notice + 400])
         self.assertIn('<span class="chip">施行前</span>', html)
+
+    def test_current_revision_not_folded(self):
+        """畳まずに見せる数（ここでは1）を施行前の版が埋めても、今の版は畳まない。"""
+        html = self.html
+        fold = html.index('<details class="fold"><summary>それより前の10件</summary>')
+        current = html.index('<li class="is-current">')
+        self.assertLess(current, fold)
 
 
 if __name__ == "__main__":
