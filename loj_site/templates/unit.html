@@ -33,7 +33,7 @@
 
 <section class="block">
   <h2>この{{ '条' if unit.node.kind == 'article' else '項' }}の変遷</h2>
-  <p class="note">番号で対応させたもので、{{ '条' if unit.node.kind == 'article' else '項' }}の移動は考えていません。</p>
+  <p class="note">中身が変わった版を番号で対応させて並べたもので、{{ '条' if unit.node.kind == 'article' else '項' }}の移動があったかどうかは判断していません。</p>
   <ol class="timeline">
     {% for h in history|reverse %}
     <li class="{{ 'is-here' if h.rev.id == here_id else '' }}">
