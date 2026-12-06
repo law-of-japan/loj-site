@@ -1,0 +1,90 @@
+name: Pages
+
+# Builds the reading site from the law repositories, loj-registry and loj-notes, and publishes it
+# to GitHub Pages. The current version of a law depends on today's date, so the site is rebuilt
+# early every morning (JST) as well as on changes here and on a repository_dispatch from the sources.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '7 15 * * *' # 00:07 JST
+  repository_dispatch:
+    types: [sources-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check out the holiday law (19480720-law-178)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: law-of-japan/19480720-law-178
+          path: 19480720-law-178
+          # the whole history: the date the coverage was confirmed is read from it
+          fetch-depth: 0
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
+      - name: Check out the registry (loj-registry)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: law-of-japan/loj-registry
+          path: loj-registry
+          persist-credentials: false
+      - name: Check out the notes (loj-notes)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: law-of-japan/loj-notes
+          path: loj-notes
+          persist-credentials: false
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Test
+        env:
+          LOJ_HOLIDAY_REPO: 19480720-law-178
+          LOJ_ROOT: .
+        run: python -m unittest discover -s tests -v
+      - name: Build
+        run: python -m loj_site.build --root . --out dist
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Upload site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

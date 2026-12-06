@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} | {{ cfg.site_name }}</title>
+{% if noindex %}
+<meta name="robots" content="noindex">
+{% endif %}
+{% if canonical %}
+<link rel="canonical" href="{{ canonical }}">
+{% endif %}
+{% block meta %}{% endblock %}
+<link rel="stylesheet" href="{{ u('assets') }}site.css">
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="topbar">
+  <a class="brand" href="{{ u() }}">{{ cfg.site_name }}</a>
+  <span class="beta">試作</span>
+</header>
+<main id="main" tabindex="-1">
+{% block crumbs %}{% endblock %}
+{% block main %}{% endblock %}
+<footer class="site-foot">
+  <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。「LoJによる要約」と示した説明は、本文ではありません。</p>
+  <p>{{ jp(built.date()) }} {{ built.strftime('%H:%M') }}（日本時間）に作成。今の版は{{ jp(today) }}の時点で選んでいます。</p>
+</footer>
+</main>
+<script src="{{ u('assets') }}site.js"></script>
+</body>
+</html>

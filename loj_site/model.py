@@ -1,0 +1,367 @@
+"""正本・登録台帳・編集の層を読み、サイトを作るための形にまとめる。"""
+
+from __future__ import annotations
+
+import datetime as dt
+import difflib
+import os
+import re
+import subprocess
+from dataclasses import dataclass, field
+
+import yaml
+
+from . import changes as ch
+from . import history as hi
+from .document import Document, Node, read_version, unit_label
+
+FIXED = re.compile(r"(\S+)\s+SHA-256\s+([0-9a-f]{64})")
+
+
+def load_yaml(path: str):
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def git(repo: str, *args: str) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return r.stdout.decode("utf-8")
+
+
+# ---------------------------------------------------------------- 版
+
+@dataclass
+class Unit:
+    node: Node
+    doc: Document
+
+    @property
+    def id(self) -> str:
+        return self.node.id
+
+    @property
+    def label(self) -> str:
+        return unit_label(self.node, self.doc)
+
+
+@dataclass
+class Rev:
+    data: dict
+    law: dict
+    docs: list[Document]
+    main_md: str
+    index: int = 0
+    prev: "Rev | None" = None
+    next: "Rev | None" = None
+    relation: dict | None = None
+    headline: dict | None = None       # {text, by: notes|machine|title, sources}
+    reason: dict | None = None
+    summary: str = ""
+    changes: list[dict] = field(default_factory=list)
+
+    @property
+    def id(self) -> str:
+        return self.data["id"]
+
+    @property
+    def date(self) -> str:
+        return self.data["effective"]["value"]
+
+    @property
+    def label(self) -> str:
+        return self.data.get("label", "")
+
+    @property
+    def title(self) -> str:
+        return self.law.get("law", {}).get("title", "")
+
+    def units(self) -> list[Unit]:
+        return [Unit(n, d) for d in self.docs for n in d.units()]
+
+    def unit(self, uid: str) -> Unit | None:
+        for u in self.units():
+            if u.id == uid:
+                return u
+        return None
+
+
+@dataclass
+class Law:
+    rid: str
+    root: str
+    record: dict
+    history: dict
+    revs: list[Rev]
+    unlisted: list
+    current: Rev | None
+    repo_url: str
+    commit: str | None
+    coverage_date: str | None
+    sources: dict
+
+    @property
+    def confirmed(self) -> bool:
+        return (self.history.get("coverage") or {}).get("state") == "confirmed"
+
+    @property
+    def title(self) -> str:
+        """表示の題名。登録台帳の`label`（今の字体）から番号の括弧書きを除いたもの。"""
+        label = self.record.get("label") or ""
+        name = re.sub(r"（[^（）]*）$", "", label).strip()
+        return name or self.original_title
+
+    @property
+    def original_title(self) -> str:
+        """今の版の題名（原典の字体のまま）。"""
+        return self.current.title if self.current else self.rid
+
+    @property
+    def number(self) -> str:
+        r = self.history.get("record", {})
+        return r.get("label", "")
+
+    def rev(self, rev_id: str) -> Rev | None:
+        return next((r for r in self.revs if r.id == rev_id), None)
+
+    def future(self, today: dt.date) -> list[Rev]:
+        return [r for r in self.revs if dt.date.fromisoformat(r.date) > today]
+
+    def fixed_files(self, src: dict) -> list[dict]:
+        out = []
+        for path, sha in FIXED.findall(src.get("fixed") or ""):
+            url = path if path.startswith("http") else (
+                f"{self.repo_url}/blob/{self.commit}/{path}" if self.commit else f"{self.repo_url}/blob/main/{path}")
+            out.append({"path": path.rsplit("/", 1)[-1], "url": url, "sha256": sha})
+        return out
+
+    def source_refs(self, refs: list[dict]) -> list[dict]:
+        """`[{source, locator}]`を、出典の題名・URL・固定のファイルとあわせて返す。"""
+        out = []
+        for ref in refs or []:
+            src = self.sources.get(ref.get("source"), {})
+            out.append({"title": src.get("title", ref.get("source")), "uri": src.get("uri"),
+                        "locator": ref.get("locator", ""), "files": self.fixed_files(src), "kind": src.get("kind")})
+        return out
+
+
+def coverage_confirmed_on(repo: str) -> str | None:
+    """`coverage`を今の内容にしたcommitの日（収録を確認した日）。gitの履歴がなければNone。"""
+    log = git(repo, "log", "--format=%H %cs", "--", "history.yaml")
+    if not log:
+        return None
+    found, latest = None, None
+    for line in log.splitlines():
+        sha, day = line.split()
+        text = git(repo, "show", f"{sha}:history.yaml")
+        cov = (yaml.safe_load(text) or {}).get("coverage") if text else None
+        if latest is None:
+            latest = cov
+        if cov != latest:
+            break
+        found = day
+    return found
+
+
+def load_notes(notes_root: str | None, rid: str) -> dict[str, dict]:
+    out = {}
+    if not notes_root:
+        return out
+    d = os.path.join(notes_root, "notes", rid)
+    if not os.path.isdir(d):
+        return out
+    for name in sorted(os.listdir(d)):
+        if name.endswith(".yaml"):
+            data = load_yaml(os.path.join(d, name))
+            target = data.get("target", {})
+            key = target.get("relation") or target.get("revision") or name[:-5]
+            out[key] = {n["kind"]: n for n in data.get("notes", [])}
+    return out
+
+
+def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | None, today: dt.date) -> Law:
+    repo = os.path.join(root, rid)
+    history = load_yaml(os.path.join(repo, "history.yaml"))
+    plan = hi.select(history)
+    record = registry.get(rid, {})
+    location = (record.get("repository") or {}).get("location") or f"github.com/law-of-japan/{rid}"
+    relations = {r["id"]: r for r in history.get("relations", [])}
+    notes = load_notes(notes_root, rid)
+
+    revs: list[Rev] = []
+    for i, data in enumerate(plan.listed):
+        vdir = os.path.join(repo, "versions", data["id"])
+        law = load_yaml(os.path.join(vdir, "law.yaml"))
+
+        def read(path, vdir=vdir):
+            with open(os.path.join(vdir, path), encoding="utf-8") as f:
+                return f.read()
+
+        main_md = "".join(read(d["path"]) for d in law.get("documents", []) if d["parent"] == "main")
+        rev = Rev(data, law, read_version(law, read), main_md, index=i)
+        basis = data.get("basis") or []
+        if basis:
+            rev.relation = relations.get(basis[0].get("relation"))
+        if revs:
+            rev.prev, revs[-1].next = revs[-1], rev
+        revs.append(rev)
+
+    for rev in revs:
+        if not rev.prev:
+            continue
+        base = next((r for r in revs if r.id == hi.based_on_id(rev.data)), rev.prev)
+        rev.changes = ch.changes(base.main_md, rev.main_md)
+        rev.summary = ch.summary(rev.changes)
+        note = notes.get((rev.relation or {}).get("id"), {}) or notes.get(rev.id, {})
+        if "headline" in note:
+            rev.headline = {"text": note["headline"]["text"], "by": "notes",
+                            "sources": note["headline"].get("sources", [])}
+        else:
+            text = ch.headline(rev.changes)
+            if text:
+                rev.headline = {"text": text, "by": "machine", "sources": []}
+            else:
+                name = amending_label(rev.relation, registry)
+                rev.headline = {"text": f"{name}による改正（{rev.summary}）", "by": "title", "sources": []}
+        if "reason" in note:
+            rev.reason = note["reason"]
+
+    current = hi.current(plan, today)
+    return Law(
+        rid=rid, root=repo, record=record, history=history, revs=revs, unlisted=plan.unlisted,
+        current=next((r for r in revs if current and r.id == current["id"]), None),
+        repo_url=f"https://{location}", commit=(git(repo, "rev-parse", "HEAD") or "").strip() or None,
+        coverage_date=coverage_confirmed_on(repo),
+        sources={s["id"]: s for s in history.get("sources", [])},
+    )
+
+
+def amending_label(relation: dict | None, registry: dict[str, dict]) -> str:
+    if not relation:
+        return ""
+    rid = relation.get("from", {}).get("id")
+    rec = registry.get(rid)
+    if rec and rec.get("label"):
+        return rec["label"]
+    return relation.get("from", {}).get("label", rid or "")
+
+
+# ---------------------------------------------------------------- 新旧対照
+
+def blocks(node: Node) -> list[tuple[str, str, str]]:
+    """比べる単位の列: (ノードID, 種類, 文)。表の行はセルを「｜」でつなぐ。"""
+    out = []
+    if node.kind == "article":
+        out.append((node.id, "title", node.title))
+    if node.kind in ("paragraph", "item") and node.text:
+        out.append((node.id, node.kind, node.text))
+    if node.kind == "row":
+        out.append((node.id, "row", " ｜ ".join(c.text for c in node.children)))
+        return out
+    for c in node.children:
+        out.extend(blocks(c))
+    return out
+
+
+def char_diff(a: str, b: str) -> tuple[list[tuple[str, bool]], list[tuple[str, bool]]]:
+    """文字の単位の差分。前と後のそれぞれを(文字列, 変わったか)の列で返す。"""
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    old, new = [], []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            old.append((a[i1:i2], False))
+            new.append((b[j1:j2], False))
+        else:
+            if i2 > i1:
+                old.append((a[i1:i2], True))
+            if j2 > j1:
+                new.append((b[j1:j2], True))
+    return old, new
+
+
+def compare_units(old: Rev, new: Rev) -> list[dict]:
+    """変わった条（または条の外の項）ごとに、新旧の対照の行を作る。
+
+    突き合わせはノードID（位置と`key`）による。条の同一性や改正箇所を示すものではない。
+    """
+    ou = {u.id: u for u in old.units()}
+    nu = {u.id: u for u in new.units()}
+    order = [u.id for u in new.units()] + [i for i in ou if i not in nu]
+    out = []
+    for uid in order:
+        a, b = ou.get(uid), nu.get(uid)
+        if a and b and a.node.plain() == b.node.plain():
+            continue
+        ab = blocks(a.node) if a else []
+        bb = blocks(b.node) if b else []
+        sm = difflib.SequenceMatcher(None, [x[0] for x in ab], [x[0] for x in bb], autojunk=False)
+        rows = []
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                for x, y in zip(ab[i1:i2], bb[j1:j2]):
+                    if x[2] == y[2]:
+                        rows.append({"state": "same", "kind": y[1], "old": [(x[2], False)], "new": [(y[2], False)]})
+                    else:
+                        o, n = char_diff(x[2], y[2])
+                        rows.append({"state": "changed", "kind": y[1], "old": o, "new": n})
+                continue
+            for x in ab[i1:i2]:
+                rows.append({"state": "deleted", "kind": x[1], "old": [(x[2], True)], "new": None})
+            for y in bb[j1:j2]:
+                rows.append({"state": "added", "kind": y[1], "old": None, "new": [(y[2], True)]})
+        out.append({"id": uid, "label": (b or a).label, "state": "added" if not a else "deleted" if not b else "changed",
+                    "rows": fold_same_rows(rows)})
+    return out
+
+
+def fold_same_rows(rows: list[dict]) -> list[dict]:
+    """変わらない表の行が続くところを「変更のない行 N」にまとめる。"""
+    out, run = [], 0
+    for r in rows:
+        if r["state"] == "same" and r["kind"] == "title":
+            continue                                    # 変わらない条の見出しは、表の題で足りる
+        if r["state"] == "same" and r["kind"] == "row":
+            run += 1
+            continue
+        if run:
+            out.append({"state": "folded", "count": run})
+            run = 0
+        out.append(r)
+    if run:
+        out.append({"state": "folded", "count": run})
+    return out
+
+
+def unit_history(law: Law, uid: str) -> list[dict]:
+    """番号（ノードID）で対応させた、その条の変遷。中身が変わった版だけを並べる。"""
+    out, last = [], None
+    for rev in law.revs:
+        u = rev.unit(uid)
+        text = u.node.plain() if u else None
+        if text != last:
+            state = "added" if last is None and text is not None else "deleted" if text is None else "changed"
+            if rev.index == 0:
+                state = "enacted"
+            out.append({"rev": rev, "state": state, "present": text is not None})
+        last = text
+    return out
+
+
+def here_in(history: list[dict], rev: "Rev") -> str | None:
+    """変遷のうち、その版の時点の中身を作った版のID。"""
+    found = None
+    for h in history:
+        if h["rev"].index <= rev.index:
+            found = h["rev"].id
+    return found
+
+
+def preview(node: Node, limit: int = 48) -> str:
+    """目次に添える書き出し（本文の先頭）。"""
+    for n in node.walk():
+        if n.kind in ("paragraph", "item") and n.text:
+            t = re.sub(r"^[０-９0-9]+　", "", n.text)
+            return t if len(t) <= limit else t[:limit] + "…"
+    return ""

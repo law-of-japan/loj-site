@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ law.title }}（{{ law.number }}）{% endblock %}
+{% block main %}
+<header class="page-head">
+  <p class="kicker">法令</p>
+  <h1>{{ law.title }}</h1>
+  <p class="sub">{{ law.number }}{% if law.original_title != law.title %} · 原文の題名の字体: {{ law.original_title }}{% endif %}</p>
+</header>
+
+{% if not law.confirmed %}
+<div class="notice warn" role="note"><strong class="notice-head">今の条文まで揃っていない</strong>この法令は途中の改正までしか収録していません。表示している「今の条文」は、実際の今の条文と違うことがあります。</div>
+{% endif %}
+
+<dl class="facts">
+  {% if cur %}
+  <div><dt>今の条文</dt><dd>{{ jp(cur.date) }}施行の版（{{ cur.label }}）</dd></div>
+  {% endif %}
+  {% if latest %}
+  <div><dt>最新の改正</dt><dd><a href="{{ u('laws', law.rid, 'amendments', latest.relation['from']['id']) }}">{{ amending_label(latest.relation) }}</a><br>{{ jp(latest.date) }}施行 <span class="chip">最新の改正</span><br>{{ m.headline(latest) }}</dd></div>
+  {% endif %}
+  {% if future %}
+  <div><dt>施行前の改正</dt><dd>{% for r in future %}{{ jp(r.date) }}施行予定: {{ r.label }}<br>{% endfor %}</dd></div>
+  {% else %}
+  <div><dt>施行前の改正</dt><dd>収録したもののうち、まだ施行されていない改正はありません。</dd></div>
+  {% endif %}
+  <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed %}（制定から今の条文までの改正をすべて収録したことを、日本法令索引等と照らして確かめた日）{% endif %}</dd></div>
+</dl>
+
+{% if cur %}
+<section class="block">
+  <h2>目次</h2>
+  <ol class="unit-toc">
+    {% for unit in cur.units() %}
+    <li><a href="{{ u('laws', law.rid, 'text', unit.id) }}"><span class="ulabel">{{ unit.label }}</span><span class="upre">{{ preview(unit.node) }}</span></a></li>
+    {% endfor %}
+  </ol>
+  <p class="more"><a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a> · <a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></p>
+</section>
+{% endif %}
+
+<section class="block">
+  <h2>改正の年表</h2>
+  <p class="note">施行日の順に並べています。それぞれの改正で何が変わったかは、改正のページで新旧を比べられます。</p>
+  <ol class="timeline">
+    {% for r in law.revs|reverse %}
+    <li class="{{ 'is-current' if cur and r.id == cur.id else '' }}">
+      <div class="tl-date">{{ jp(r.date) }}</div>
+      <div class="tl-body">
+        {% if r.relation %}
+        <a class="tl-title" href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>
+        {% if cur and r.id == cur.id %}<span class="chip">今の条文</span>{% endif %}
+        <div>{{ m.headline(r) }}</div>
+        {% else %}
+        <span class="tl-title">制定（{{ law.number }}）</span>{% if cur and r.id == cur.id %} <span class="chip">今の条文</span>{% endif %}
+        {% endif %}
+        <div class="tl-links"><a href="{{ u('laws', law.rid, 'v', r.id) }}">この版の全文</a></div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% if cur and full %}
+<section class="block">
+  <h2>今の条文</h2>
+  <p class="note">{{ jp(cur.date) }}に施行された版です。字体（「國」「條」等）は公布された原文のままです。</p>
+  <div class="law-text">{{ m.document(cur.docs, link=link_cur) }}</div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ rev.title }}（{{ jp(rev.date) }}施行の版）{% endblock %}
+{% block crumbs %}
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › {{ jp(rev.date) }}施行の版</nav>
+{% endblock %}
+{% block main %}
+<header class="page-head">
+  <p class="kicker">版（全文）</p>
+  <h1>{{ rev.title }}</h1>
+  <p class="sub">{{ law.number }} · {{ jp(rev.date) }}施行の版（{{ rev.label }}）</p>
+</header>
+
+{% if cur and rev.id == cur.id %}
+<div class="band same" role="note"><strong>今の条文の版です。</strong>このページは、この版に固定した参照先です。後の改正があっても中身は変わりません。</div>
+{% elif cur and rev.index < cur.index %}
+<div class="band diff" role="note"><strong>今の条文ではありません。</strong>{{ jp(rev.date) }}から{% if rev.next %}{{ jp(rev.next.date) }}の前日まで{% endif %}の条文です。<a href="{{ u('laws', law.rid) }}">今の条文を見る</a></div>
+{% else %}
+<div class="band diff" role="note"><strong>まだ施行されていない版です。</strong>{{ jp(rev.date) }}に施行されます。</div>
+{% endif %}
+
+<nav class="pager" aria-label="前後の版">
+  {% if rev.prev %}<a rel="prev" href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">← 前の版（{{ jp(rev.prev.date) }}）</a>{% else %}<span></span>{% endif %}
+  {% if rev.next %}<a rel="next" href="{{ u('laws', law.rid, 'v', rev.next.id) }}">次の版（{{ jp(rev.next.date) }}）→</a>{% endif %}
+</nav>
+
+<div class="law-text">
+  <h2 class="law-title">{{ rev.title }}</h2>
+  {{ m.document(rev.docs, link=link_rev(rev)) }}
+</div>
+
+{% if rev.relation %}
+<p class="more">この版を作った改正: <a href="{{ u('laws', law.rid, 'amendments', rev.relation['from']['id']) }}">{{ amending_label(rev.relation) }}</a></p>
+{% endif %}
+
+{{ m.share(cfg.abs('laws', law.rid), cfg.abs('laws', law.rid, 'v', rev.id)) }}
+
+<section class="block" id="sources">
+  <h2>出典</h2>
+  {% set t = rev.data.get('text') or {} %}
+  <dl class="facts">
+    <div><dt>施行</dt><dd>{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}</dd></div>
+    <div><dt>本文</dt><dd>{{ {'complete': '全文を収録', 'partial': '一部だけ収録', 'absent': '本文なし'}.get(t.get('status'), t.get('status')) }}</dd></div>
+    <div><dt>字体の照合</dt><dd>{{ {'verified': '確認済み', 'unverified': '未確認'}.get(t.get('glyphCheck'), t.get('glyphCheck') or '記録なし') }}</dd></div>
+    {% if t.get('correctionsSurveyed') %}
+    <div><dt>官報の正誤</dt><dd>{{ {'surveyed': '調べた', 'unsurveyed': '網羅的には調べていない', 'confirmed': '調べた'}.get(t.correctionsSurveyed.state, t.correctionsSurveyed.state) }}{% if t.correctionsSurveyed.reason %}（{{ t.correctionsSurveyed.reason }}）{% endif %}</dd></div>
+    {% endif %}
+  </dl>
+  <h3>本文の出典</h3>
+  {{ m.sources(text_sources) }}
+  <p class="note">画像・PDFは<a class="ext" href="{{ law.repo_url }}">法令リポジトリ</a>にあり、リンクはcommit {% if law.commit %}<code>{{ law.commit[:12] }}</code>{% endif %}に固定しています。SHA-256でファイルが同じかを確かめられます。</p>
+</section>
+{% endblock %}

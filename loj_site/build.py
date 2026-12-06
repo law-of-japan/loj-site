@@ -1,0 +1,206 @@
+"""閲覧サイトを作る。
+
+    python -m loj_site.build --root .. --out dist [--base-path /loj-site] [--today 2026-12-06]
+
+`--root`の下に、法令リポジトリ（Record ID名）、`loj-registry`、`loj-notes`があるものとする。
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import sys
+from dataclasses import dataclass
+
+from jinja2 import Environment, PackageLoader, select_autoescape
+
+from . import dates, model
+from .document import to_kanji
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+JST = dt.timezone(dt.timedelta(hours=9))
+
+
+@dataclass
+class Config:
+    origin: str
+    base_path: str
+    site_name: str
+    laws: list[str]
+
+    def url(self, *parts: str) -> str:
+        """サイト内のパス。末尾に`/`を付ける（ディレクトリのページ）。"""
+        path = "/".join(p.strip("/") for p in parts if p)
+        return f"{self.base_path}/{path}/" if path else f"{self.base_path}/"
+
+    def abs(self, *parts: str) -> str:
+        return self.origin + self.url(*parts)
+
+
+def load_config(path: str, base_path: str | None) -> Config:
+    with open(path, encoding="utf-8") as f:
+        c = json.load(f)
+    bp = c.get("basePath", "") if base_path is None else base_path
+    return Config(c["origin"].rstrip("/"), bp.rstrip("/"), c["siteName"], c["laws"])
+
+
+def load_registry(root: str) -> dict[str, dict]:
+    d = os.path.join(root, "loj-registry", "records")
+    out = {}
+    if os.path.isdir(d):
+        for name in os.listdir(d):
+            if name.endswith(".yaml"):
+                rec = model.load_yaml(os.path.join(d, name))
+                out[rec["id"]] = rec
+    return out
+
+
+class Site:
+    def __init__(self, cfg: Config, out: str, today: dt.date, built: dt.datetime):
+        self.cfg, self.out, self.today, self.built = cfg, out, today, built
+        self.env = Environment(loader=PackageLoader("loj_site", "templates"),
+                               autoescape=select_autoescape(["html", "xml"]),
+                               trim_blocks=True, lstrip_blocks=True)
+        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, cfg=cfg, today=today, built=built)
+        self.sitemap: list[str] = []
+
+    def page(self, template: str, parts: list[str], index: bool, **ctx):
+        rel = "/".join(p.strip("/") for p in parts if p)
+        if os.name == "nt" and ":" in rel:
+            raise SystemExit(f"Windowsでは`:`を含むパスを作れない（WSLかCIで生成する）: {rel}")
+        html = self.env.get_template(template).render(
+            canonical=self.cfg.abs(*parts), noindex=not index, **ctx)
+        d = os.path.join(self.out, *rel.split("/")) if rel else self.out
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(html)
+        if index:
+            self.sitemap.append(self.cfg.abs(*parts))
+
+    def write(self, rel: str, text: str):
+        p = os.path.join(self.out, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+
+
+def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
+    base = ["laws", law.rid]
+    idx = law.confirmed                     # 今の条文まで揃った法令だけ検索エンジンに載せる
+    cur = law.current
+    amendments = [r for r in law.revs if r.relation]
+    url = site.cfg.url
+    ctx = dict(law=law, cur=cur, registry=registry, amending_label=lambda r: model.amending_label(r, registry),
+               link_cur=lambda i: url(*base, "text", i),
+               link_rev=lambda rev: (lambda i: url(*base, "v", rev.id, "text", i)))
+
+    # 法令ページ
+    site.page("law.html", base, idx, **ctx, amendments=amendments, preview=model.preview,
+              latest=cur if cur and cur.relation else None, future=law.future(site.today),
+              full=cur and sum(len(u.node.plain()) for u in cur.units()) < 6000)
+
+    # 条ページ（今の版）
+    if cur:
+        units = cur.units()
+        for i, unit in enumerate(units):
+            hist = model.unit_history(law, unit.id)
+            site.page("unit.html", base + ["text", unit.id], idx, **ctx, rev=cur, unit=unit, fixed=False,
+                      prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
+                      history=hist, here_id=model.here_in(hist, cur))
+
+    # 版ページと、版の中の条
+    for rev in law.revs:
+        site.page("version.html", base + ["v", rev.id], False, **ctx, rev=rev,
+                  text_sources=law.source_refs((rev.data.get("text") or {}).get("sources")))
+        units = rev.units()
+        for i, unit in enumerate(units):
+            same = None
+            if cur:
+                cu = cur.unit(unit.id)
+                same = "absent" if cu is None else "same" if cu.node.plain() == unit.node.plain() else "different"
+            hist = model.unit_history(law, unit.id)
+            site.page("unit.html", base + ["v", rev.id, "text", unit.id], False, **ctx, rev=rev, unit=unit,
+                      fixed=True, same=same,
+                      prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
+                      history=hist, here_id=model.here_in(hist, rev))
+
+    # 改正ページ
+    for rev in amendments:
+        rel = rev.relation
+        site.page("amendment.html", base + ["amendments", rel["from"]["id"]], idx, **ctx, rev=rev, rel=rel,
+                  compare=model.compare_units(rev.prev, rev),
+                  evidence=law.source_refs(rel.get("evidence")),
+                  promulgated=rel.get("promulgated") or {},
+                  reason_sources=(rev.reason or {}).get("sources", []))
+
+    # 日付で引く
+    site.page("at.html", base + ["at"], False, **ctx,
+              table=[[r.date, r.id, r.label] for r in law.revs])
+
+
+def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, dict]):
+    """改正法自身のページ: この法律が改めた法令の一覧。"""
+    by: dict[str, list] = {}
+    for law in laws:
+        for rev in law.revs:
+            if rev.relation:
+                by.setdefault(rev.relation["from"]["id"], []).append((law, rev))
+    for rid, items in sorted(by.items()):
+        if rid in {l.rid for l in laws}:
+            continue
+        site.page("amending.html", ["laws", rid], all(l.confirmed for l, _ in items),
+                  rid=rid, record=registry.get(rid, {}), items=items,
+                  label=model.amending_label(items[0][1].relation, registry))
+
+
+def build(root: str, out: str, cfg: Config, today: dt.date):
+    built = dt.datetime.now(JST).replace(microsecond=0)
+    registry = load_registry(root)
+    notes = os.path.join(root, "loj-notes")
+    laws = [model.load_law(root, rid, registry, notes if os.path.isdir(notes) else None, today)
+            for rid in cfg.laws]
+
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    site = Site(cfg, out, today, built)
+
+    for law in laws:
+        build_law(site, law, registry)
+    build_amending_laws(site, laws, registry)
+    site.page("home.html", [], True, laws=laws)
+
+    for name in ("site.css", "site.js"):
+        with open(os.path.join(HERE, "assets", name), encoding="utf-8") as f:
+            text = f.read()
+        if name == "site.css":
+            with open(os.path.join(HERE, "assets", "dads", "tokens.css"), encoding="utf-8") as f:
+                text = f.read() + "\n" + text
+        site.write(f"assets/{name}", text)
+    site.write("404.html", site.env.get_template("404.html").render(canonical="", noindex=True))
+    site.write("sitemap.xml", site.env.get_template("sitemap.xml").render(urls=site.sitemap))
+    site.write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {cfg.origin}{cfg.base_path}/sitemap.xml\n")
+    return laws, site
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="LoJの正本から閲覧サイトを作る")
+    p.add_argument("--root", default="..", help="法令リポジトリ・loj-registry・loj-notesがあるフォルダ")
+    p.add_argument("--out", default="dist")
+    p.add_argument("--config", default=os.path.join(os.path.dirname(HERE), "config.json"))
+    p.add_argument("--base-path", help="設定のbasePathを上書きする（手元の確認では空にする）")
+    p.add_argument("--today", help="今の版を決める日（YYYY-MM-DD）。既定は日本時間の今日")
+    a = p.parse_args(argv)
+    today = dt.date.fromisoformat(a.today) if a.today else dt.datetime.now(JST).date()
+    cfg = load_config(a.config, a.base_path)
+    laws, site = build(a.root, a.out, cfg, today)
+    for law in laws:
+        print(f"{law.rid}: {len(law.revs)}版、今の版 {law.current.id if law.current else '-'}", file=sys.stderr)
+    print(f"{len(site.sitemap)}ページを検索エンジン向けに出した → {a.out}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

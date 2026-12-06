@@ -1,0 +1,71 @@
+{# 本文の木を表示する。文字は正本のまま出す。 #}
+{% macro node(n, link=None) %}
+{% if n.kind == "article" %}
+<section class="article" id="{{ n.id }}">
+  <h3 class="article-head">{% if link %}<a href="{{ link(n.id) }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</h3>
+  {% for c in n.children %}{{ node(c, link) }}{% endfor %}
+</section>
+{% elif n.kind == "heading" %}
+{% if n.level == 1 %}<h2 class="doc-head">{{ n.title }}</h2>{% else %}<h3 class="law-heading">{{ n.title }}</h3>{% endif %}
+{% elif n.kind == "paragraph" %}
+<div class="para" id="{{ n.id }}">
+  {% if link and "/article/" not in n.id %}<a class="unit-link" href="{{ link(n.id) }}" aria-label="この項のページ">¶</a>{% endif %}
+  {% if n.text %}<p>{{ n.text }}</p>{% endif %}
+  {% for c in n.children %}{{ node(c, link) }}{% endfor %}
+</div>
+{% elif n.kind == "item" %}
+<div class="item" id="{{ n.id }}">
+  {% if n.text %}<p>{{ n.text }}</p>{% endif %}
+  {% for c in n.children %}{{ node(c, link) }}{% endfor %}
+</div>
+{% elif n.kind == "table" %}
+<div class="table-wrap"><table class="law-table" id="{{ n.id }}">
+  {% for r in n.children %}
+  <tr id="{{ r.id }}">{% for c in r.children %}<td>{{ c.text }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table></div>
+{% elif n.kind == "line" %}
+<p>{{ n.text }}</p>
+{% endif %}
+{% endmacro %}
+
+{% macro document(docs, link=None) %}
+{% for d in docs %}
+<div class="law-doc" data-scope="{{ d.scope }}">
+  {% for n in d.children %}{{ node(n, link) }}{% endfor %}
+</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro marked(parts) %}{% for text, changed in parts %}{% if changed %}<mark class="chg">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro headline(rev) %}
+{% if rev.headline %}
+<span class="headline">{{ rev.headline.text }}</span>
+{% if rev.headline.by == "notes" %}<span class="by notes">LoJによる要約</span>{% elif rev.headline.by == "machine" %}<span class="by machine">本文の比較から自動で作成</span>{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro sources(refs) %}
+<ul class="sources">
+{% for s in refs %}
+  <li>
+    {% if s.uri %}<a class="ext" href="{{ s.uri }}" rel="noopener">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}
+    {% if s.locator %}<span class="loc">（{{ s.locator }}）</span>{% endif %}
+    {% if s.files %}
+    <ul class="files">
+      {% for f in s.files %}<li><a class="ext" href="{{ f.url }}" rel="noopener">{{ f.path }}</a> <span class="sha">SHA-256 <code>{{ f.sha256 }}</code></span></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro share(current_url, fixed_url) %}
+<div class="share" data-share>
+  <button type="button" class="btn" data-copy="{{ current_url }}">今の条文のリンクをコピー</button>
+  {% if fixed_url %}<button type="button" class="btn" data-copy="{{ fixed_url }}">この版に固定したリンクをコピー</button>{% endif %}
+  <span class="copied" role="status" aria-live="polite"></span>
+</div>
+{% endmacro %}

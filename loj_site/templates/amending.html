@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block main %}
+<header class="page-head">
+  <p class="kicker">法令（本文は収録していない）</p>
+  <h1>{{ label }}</h1>
+</header>
+<p>この法律の本文は収録していません。この法律が改めた法令と、その改正のページは次のとおりです。</p>
+<section class="block">
+  <h2>この法律が改めた法令</h2>
+  <ul class="plain">
+  {% for law, rev in items %}
+    <li><a href="{{ u('laws', law.rid, 'amendments', rid) }}">{{ law.title }}（{{ law.number }}）の改正</a> — {{ jp(rev.date) }}施行</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

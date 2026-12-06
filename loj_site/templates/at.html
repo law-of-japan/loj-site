@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}日付で引く {{ law.title }}{% endblock %}
+{% block crumbs %}
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › 日付で引く</nav>
+{% endblock %}
+{% block main %}
+<header class="page-head">
+  <p class="kicker">{{ law.title }}</p>
+  <h1>日付で引く</h1>
+  <p class="sub">日付を選ぶと、その日に施行されていた版の全文へ移ります。</p>
+</header>
+<form class="at-form" data-at data-base="{{ u('laws', law.rid, 'v') }}">
+  <label for="at-date">日付</label>
+  <input id="at-date" name="date" type="date" required min="{{ table[0][0] }}">
+  <button class="btn primary" type="submit">この日の条文を見る</button>
+  <p class="at-msg" role="status" aria-live="polite"></p>
+</form>
+<script type="application/json" id="at-table">{{ table|tojson }}</script>
+<section class="block">
+  <h2>版の一覧</h2>
+  <table class="list">
+    <thead><tr><th scope="col">施行日</th><th scope="col">版</th></tr></thead>
+    <tbody>
+    {% for date, id, label in table %}
+      <tr><td>{{ jp(date) }}</td><td><a href="{{ u('laws', law.rid, 'v', id) }}">{{ label }}</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if law.unlisted %}<p class="note">施行日が確定しない等の理由で、ここに並べていない版が{{ law.unlisted|length }}件あります。</p>{% endif %}
+</section>
+{% endblock %}

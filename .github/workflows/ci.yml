@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches-ignore: [main]
   pull_request:
   workflow_dispatch:
 
@@ -36,6 +36,18 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the registry (loj-registry)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: law-of-japan/loj-registry
+          path: loj-registry
+          persist-credentials: false
+      - name: Check out the notes (loj-notes)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: law-of-japan/loj-notes
+          path: loj-notes
+          persist-credentials: false
       - name: Install Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -45,4 +57,7 @@ jobs:
       - name: Test
         env:
           LOJ_HOLIDAY_REPO: 19480720-law-178
+          LOJ_ROOT: .
         run: python -m unittest discover -s tests -v
+      - name: Build
+        run: python -m loj_site.build --root . --out dist

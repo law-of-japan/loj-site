@@ -4,25 +4,47 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 
 - 正本（各法令リポジトリと[登録台帳](https://github.com/law-of-japan/loj-registry)）と、編集の層（[loj-notes](https://github.com/law-of-japan/loj-notes)）を読んで、静的なHTMLを作る。
 - 本サイトは正本ではない。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）である。
-- 状態: 準備中。サイトを作る部分はまだない。
+- 状態: 試作。祝日法（`19480720-law-178`）だけを載せる。
 
-## 作るもの（予定）
+## 作るもの
 
 | 画面 | URL | 中身 |
 |---|---|---|
 | 法令ページ | `/laws/{Record ID}/` | 題名・通称、今の条文の目次、改正の年表、収録を確認した日 |
 | 条ページ | `/laws/{Record ID}/text/{ノードID}/` | 一つの条の本文と、その条の変遷 |
 | 改正ページ | `/laws/{Record ID}/amendments/{改正法のRecord ID}/` | 一本の改正で変わった箇所の一言・概要・新旧対照と施行日 |
-| 版ページ | `/laws/{Record ID}/v/{revision_id}/` | ある版の全文。変わらない参照先 |
+| 版ページ | `/laws/{Record ID}/v/{revision_id}/` | ある版の全文と出典。変わらない参照先 |
+| 版の中の条 | `/laws/{Record ID}/v/{revision_id}/text/{ノードID}/` | ある版の条と、「今の条文と同じか」の帯 |
+| 日付で引く | `/laws/{Record ID}/at/?date=YYYY-MM-DD` | その日に施行されていた版へ移る（ページのJavaScript） |
+| 改正法のページ | `/laws/{改正法のRecord ID}/` | この法律が改めた法令の一覧 |
 
-GitHub Pagesで公開し、今の版が施行日に切り替わるよう毎日作り直す。
+GitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日（日本時間の0時過ぎ）作り直す。版ページ・版の中の条・日付で引くページは`noindex`とし、`sitemap.xml`には今の版のページだけを載せる。
 
-## 今あるもの
+## 作り方
 
-loj-view（派生ビューの試作。リポジトリではない）から、閲覧サイトで使う部品を移した。
+`--root`の下に、法令リポジトリ（Record ID名）・`loj-registry`・`loj-notes`のcheckoutを置く。
+
+```sh
+python -m pip install -r requirements.txt
+python -m loj_site.build --root .. --out dist --base-path ""
+python -m http.server 8000 --directory dist
+```
+
+- 載せる法令・公開のURL（`origin`・`basePath`）は`config.json`で決める。手元で見るときは`--base-path ""`で上書きする。
+- 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
+- 収録を確認した日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
+- 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。
+
+## 構成
 
 | 場所 | 内容 |
 |---|---|
+| `loj_site/build.py` | 生成の本体。ページ・`sitemap.xml`・`robots.txt`を書く |
+| `loj_site/model.py` | 正本・登録台帳・`loj-notes`を読んでまとめる。新旧対照（`compare_units`）、条の変遷（`unit_history`） |
+| `loj_site/document.py` | 本文を表示のための木に読み、ノードID（仕様ID-01）を付ける |
+| `loj_site/dates.py` | 日付の表示（西暦に和暦を添える） |
+| `loj_site/templates/` | ページの雛形（Jinja2） |
+| `loj_site/assets/` | CSS・JavaScript。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
 | `loj_site/units.py` | 本文の構造単位（`parse_units`）と、版の間の構造差分（`diff_units`・`diff_document`。条の移動の疑いの検出を含む） |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`）、概要（`summary`）、変更が小さいときの一言（`headline`） |
@@ -36,7 +58,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-祝日法の正本で確かめる試験（`tests/test_holiday_law.py`）は、`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`の場所）に正本のcheckoutがなければ飛ばす。
+祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。
 
 ## ライセンス
 

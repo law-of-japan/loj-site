@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% set here_link = link_rev(rev) if fixed else link_cur %}
+{% block title %}{{ unit.label }} {{ law.title }}{% if fixed %}（{{ jp(rev.date) }}施行の版）{% endif %}{% endblock %}
+{% block crumbs %}
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a>{% if fixed %} › <a href="{{ u('laws', law.rid, 'v', rev.id) }}">{{ jp(rev.date) }}施行の版</a>{% endif %} › {{ unit.label }}</nav>
+{% endblock %}
+{% block main %}
+<header class="page-head">
+  <p class="kicker">{{ law.title }}</p>
+  <h1>{{ unit.label }}</h1>
+  <p class="sub">{% if fixed %}{{ jp(rev.date) }}施行の版（{{ rev.label }}）{% else %}今の条文（{{ jp(rev.date) }}施行の版）{% endif %}</p>
+</header>
+
+{% if fixed %}
+  {% if same == "same" %}
+<div class="band same" role="note"><strong>今の条文と同じです。</strong> <a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文のページ</a></div>
+  {% elif same == "different" %}
+<div class="band diff" role="note"><strong>今の条文とは違います。</strong>これは{{ jp(rev.date) }}に施行された版の条文です。<a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文を見る</a></div>
+  {% elif same == "absent" %}
+<div class="band diff" role="note"><strong>今の条文には、この番号の{{ '条' if unit.node.kind == 'article' else '項' }}がありません。</strong></div>
+  {% endif %}
+{% endif %}
+
+<div class="law-text unit">{{ m.node(unit.node) }}</div>
+
+{{ m.share(cfg.abs('laws', law.rid, 'text', unit.id), cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id)) }}
+
+<nav class="pager" aria-label="前後">
+  {% if prev_unit %}<a rel="prev" href="{{ here_link(prev_unit.id) }}">← {{ prev_unit.label }}</a>{% else %}<span></span>{% endif %}
+  {% if next_unit %}<a rel="next" href="{{ here_link(next_unit.id) }}">{{ next_unit.label }} →</a>{% endif %}
+</nav>
+
+<section class="block">
+  <h2>この{{ '条' if unit.node.kind == 'article' else '項' }}の変遷</h2>
+  <p class="note">同じ番号の{{ '条' if unit.node.kind == 'article' else '項' }}の中身が変わった版だけを並べています。番号で対応させたもので、条の繰上げ・繰下げ等で別の条になったかどうかは判断していません。特定の時点の条文を引用するときは、版に固定したリンクを使ってください。</p>
+  <ol class="timeline">
+    {% for h in history|reverse %}
+    <li class="{{ 'is-here' if h.rev.id == here_id else '' }}">
+      <div class="tl-date">{{ jp(h.rev.date) }}{% if h.rev.id == here_id %} <span class="chip">{{ 'この版' if fixed else '今の条文' }}</span>{% endif %}</div>
+      <div class="tl-body">
+        {% if h.state == "enacted" %}制定
+        {% elif h.rev.relation %}<a href="{{ u('laws', law.rid, 'amendments', h.rev.relation['from']['id']) }}">{{ amending_label(h.rev.relation) }}</a>で{{ {'added': '加わった', 'changed': '改められた', 'deleted': 'なくなった'}[h.state] }}
+        {% endif %}
+        {% if h.present %}<div class="tl-links"><a href="{{ u('laws', law.rid, 'v', h.rev.id, 'text', unit.id) }}">この時の条文</a></div>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="block">
+  <h2>出典</h2>
+  <p>この条文は、<a href="{{ u('laws', law.rid, 'v', rev.id) }}">{{ jp(rev.date) }}施行の版</a>の本文です。官報等の出典と照合の状態は、版のページの「出典」にあります。</p>
+</section>
+{% endblock %}

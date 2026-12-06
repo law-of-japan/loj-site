@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ amending_label(rel) }}による{{ law.title }}の改正{% endblock %}
+{% block crumbs %}
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › 改正 › {{ jp(rev.date) }}施行</nav>
+{% endblock %}
+{% block main %}
+<header class="page-head">
+  <p class="kicker">{{ law.title }}の改正</p>
+  <h1>{{ amending_label(rel) }}</h1>
+  <p class="sub">{% if promulgated.value %}{{ jp(promulgated.value) }}公布 · {% endif %}{{ jp(rev.date) }}施行</p>
+</header>
+
+<section class="block lead">
+  <h2>何が変わったか</h2>
+  <p class="headline-big">{{ rev.headline.text }}</p>
+  {% if rev.headline.by == "notes" %}
+  <p class="by-note"><span class="by notes">LoJによる要約</span>本文ではありません。{% if rev.headline.sources %}出典: {% for s in rev.headline.sources %}<a class="ext" href="{{ s.uri }}" rel="noopener">{{ s.title }}</a>{% if not loop.last %}、{% endif %}{% endfor %}{% endif %}</p>
+  {% elif rev.headline.by == "machine" %}
+  <p class="by-note"><span class="by machine">本文の比較から自動で作成</span>改正前と改正後の本文を比べて作った文です。</p>
+  {% endif %}
+  <p class="summary">変わった箇所: {{ rev.summary }}</p>
+</section>
+
+{% if rev.reason %}
+<section class="block">
+  <h2>なぜ変わったか</h2>
+  <div class="lojnote">
+    <span class="by notes">LoJによる要約</span>
+    <p>{{ rev.reason.text }}</p>
+    <p class="note">出典: {% for s in reason_sources %}<a class="ext" href="{{ s.uri }}" rel="noopener">{{ s.title }}</a>{% if s.locator %}（{{ s.locator }}）{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}</p>
+  </div>
+</section>
+{% endif %}
+
+<section class="block">
+  <h2>新旧対照</h2>
+  <p class="note">改正の前（{{ jp(rev.prev.date) }}施行の版）と後（{{ jp(rev.date) }}施行の版）の本文を、条・項の番号と表の行で突き合わせて比べたものです。改正法の改正規定そのものではありません。変わった文字に色を付けています。</p>
+  {% for c in compare %}
+  <div class="cmp">
+    <h3>{{ c.label }}{% if c.state == "added" %} <span class="chip add">新設</span>{% elif c.state == "deleted" %} <span class="chip del">削除</span>{% endif %}</h3>
+    <table class="cmp-table">
+      <thead><tr><th scope="col">改正前</th><th scope="col">改正後</th></tr></thead>
+      <tbody>
+      {% for r in c.rows %}
+        {% if r.state == "folded" %}
+        <tr class="folded"><td colspan="2">（変更のない表の行 {{ r.count }}）</td></tr>
+        {% else %}
+        <tr class="{{ r.state }} {{ r.kind }}">
+          <td class="old">{% if r.old %}{{ m.marked(r.old) }}{% else %}<span class="none">（なし）</span>{% endif %}</td>
+          <td class="new">{% if r.new %}{{ m.marked(r.new) }}{% else %}<span class="none">（なし）</span>{% endif %}</td>
+        </tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="cmp-links">
+      {% if c.state != "added" %}<a href="{{ u('laws', law.rid, 'v', rev.prev.id, 'text', c.id) }}">改正前の{{ c.label }}</a>{% endif %}
+      {% if c.state != "deleted" %}<a href="{{ u('laws', law.rid, 'v', rev.id, 'text', c.id) }}">改正後の{{ c.label }}</a>{% endif %}
+    </p>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="block">
+  <h2>記録</h2>
+  <dl class="facts">
+    <div><dt>改正法</dt><dd><a href="{{ u('laws', rel['from']['id']) }}">{{ amending_label(rel) }}</a></dd></div>
+    {% if promulgated.value %}<div><dt>公布</dt><dd>{{ jp(promulgated.value) }}{% if (promulgated.verification or {}).state == 'unverified' %}（官報の発行日とはまだ照合していない）{% endif %}</dd></div>{% endif %}
+    <div><dt>施行</dt><dd>{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}</dd></div>
+    <div><dt>版</dt><dd><a href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">改正前の全文</a> · <a href="{{ u('laws', law.rid, 'v', rev.id) }}">改正後の全文</a></dd></div>
+  </dl>
+  <h3>改正の指示（改正法の文）</h3>
+  <ul class="instructions">
+    {% for it in rel['items'] %}<li>{{ it.scope.text }}</li>{% endfor %}
+  </ul>
+  <h3>出典</h3>
+  {{ m.sources(evidence) }}
+</section>
+{% endblock %}
