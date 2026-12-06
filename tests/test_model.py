@@ -1,0 +1,45 @@
+"""版の名前（model.revision_name）の試験。"""
+
+from __future__ import annotations
+
+import unittest
+
+from loj_site import model as m
+
+REGISTRY = {"20170616-law-63": {"label": "天皇の退位等に関する皇室典範特例法（平成二十九年法律第六十三号）"}}
+
+
+def rev(label: str, rid: str, from_label: str, bases: int = 1) -> m.Rev:
+    r = m.Rev({"id": "x", "label": label, "basis": [{"relation": f"rel{i}"} for i in range(bases)]}, {}, [], {})
+    r.relation = {"id": "rel0", "from": {"id": rid, "label": from_label}}
+    return r
+
+
+class RevisionName(unittest.TestCase):
+    def test_from_registry(self):
+        r = rev("平成29年法律第63号（天皇の退位等に関する皇室典範特例法）附則第十条による改正後",
+                "20170616-law-63", "平成二十九年法律第六十三号")
+        self.assertEqual(m.revision_name(r, REGISTRY), "平成二十九年法律第六十三号による改正後")
+
+    def test_from_relation_when_not_in_registry(self):
+        r = rev("令和2年法律第1号による改正後", "20200101-law-1", "令和二年法律第一号")
+        self.assertEqual(m.revision_name(r, REGISTRY), "令和二年法律第一号による改正後")
+
+    def test_keep_label_when_no_law_number(self):
+        # 台帳になく、関係のlabelが法令番号の形でなければ、履歴のlabelのまま
+        for from_label in ("令和2年法律第1号", "何々法", "令和二年法律第一号附則第十条", ""):
+            with self.subTest(from_label=from_label):
+                r = rev("令和2年法律第1号による改正後", "20200101-law-1", from_label)
+                self.assertEqual(m.revision_name(r, REGISTRY), "令和2年法律第1号による改正後")
+
+    def test_keep_label_with_two_amending_laws(self):
+        r = rev("二つの法律による改正後", "20170616-law-63", "平成二十九年法律第六十三号", bases=2)
+        self.assertEqual(m.revision_name(r, REGISTRY), "二つの法律による改正後")
+
+    def test_original_version(self):
+        r = m.Rev({"id": "x", "label": "制定（昭和23年9月28日官報正誤反映）"}, {}, [], {})
+        self.assertEqual(m.revision_name(r, REGISTRY), "制定（昭和23年9月28日官報正誤反映）")
+
+
+if __name__ == "__main__":
+    unittest.main()

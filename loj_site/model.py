@@ -290,17 +290,22 @@ def number_of(label: str) -> str:
     return m.group(1) if m else ""
 
 
+# 漢数字の法令番号（例: 平成二十九年法律第六十三号）。版の名前に使ってよい形かを確かめる
+LAW_NUMBER = re.compile(r"(明治|大正|昭和|平成|令和)(元|[一二三四五六七八九十百]+)年[^（）\s第]+第[〇一二三四五六七八九十百千]+号")
+
+
 def revision_name(rev: Rev, registry: dict[str, dict]) -> str:
     """版の名前（docs/policy.md「版の名前」）。
 
-    一つの改正法による版は「{改正法の法令番号}による改正後」とする。法令番号は登録台帳の`label`の括弧書き
-    （漢数字）、ないときは関係の`from.label`。それ以外の版（制定、複数の改正法による版等）は履歴の`label`のまま。
+    一つの改正法による版は「{改正法の法令番号}による改正後」とする。法令番号は登録台帳の`label`の括弧書き、
+    ないときは関係の`from.label`。どちらも漢数字の法令番号の形（`LAW_NUMBER`）のときだけ使う。
+    それ以外の版（制定、複数の改正法による版、法令番号の取れない版）は履歴の`label`のまま。
     """
     if rev.relation and len(rev.data.get("basis") or []) == 1:
         frm = rev.relation.get("from", {})
-        number = number_of((registry.get(frm.get("id")) or {}).get("label", "")) or frm.get("label", "")
-        if number:
-            return f"{number}による改正後"
+        for number in (number_of((registry.get(frm.get("id")) or {}).get("label", "")), frm.get("label", "")):
+            if LAW_NUMBER.fullmatch(number or ""):
+                return f"{number}による改正後"
     return rev.label
 
 
