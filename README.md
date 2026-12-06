@@ -47,8 +47,8 @@ python -m http.server 8000 --directory dist
 | `loj_site/templates/` | ページの雛形（Jinja2） |
 | `loj_site/assets/` | CSS・JavaScript。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
-| `loj_site/units.py` | 本文の構造単位（`parse_units`）と、版の間の構造差分（`diff_units`・`diff_document`。条の移動の疑いの検出を含む） |
-| `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`）、概要（`summary`）、変更が小さいときの一言（`headline`） |
+| `loj_site/units.py` | 本文の構造単位（`parse_units`）と、版の間の構造差分（`diff_units`・`diff_document`。条の移動の疑いの検出を含む）。今のサイトからは呼ばない |
+| `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`。本則と附則を組ごとに比べる）、概要（`summary`）、変更が小さいときの一言（`headline`） |
 | `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |
 
 ## テスト

@@ -47,6 +47,79 @@ class Changes(unittest.TestCase):
         self.assertGreater(len(cs), c.SMALL)
         self.assertIsNone(c.headline(cs))
 
+    def test_title_headline_without_summary(self):
+        self.assertEqual(c.title_headline("平成三十年法律第五十七号", "第二条（追加1）"),
+                         "平成三十年法律第五十七号による改正（第二条（追加1））")
+        self.assertEqual(c.title_headline("平成三十年法律第五十七号", ""), "平成三十年法律第五十七号による改正")
+
+
+def supp(*paras: str) -> str:
+    out = ["# 附　則"]
+    for i, t in enumerate(paras, 1):
+        out += [f"<!-- loj:paragraph number={i} -->", t, "<!-- loj:end-paragraph -->"]
+    return "\n".join(out) + "\n"
+
+
+SUPP_ARTICLES = """# 附　則
+## 第一条　（施行期日）
+<!-- loj:paragraph number=1 -->
+この法律は、公布の日から施行する。
+<!-- loj:end-paragraph -->
+"""
+
+
+class SupplementChanges(unittest.TestCase):
+    """附則の変更も数え、条・項の名前に附則の見出しのラベルを付ける（#9）。"""
+
+    def test_paragraph_form(self):
+        cs = c.changes(supp("１　施行する。"), supp("１　施行する。", "２　経過措置。"), head="附則")
+        self.assertEqual(c.headline(cs), "附則第二項を加える。")
+        self.assertEqual(c.summary(cs), "附則（追加1）")
+
+    def test_article_form(self):
+        new = SUPP_ARTICLES + "<!-- loj:paragraph number=2 -->\n２　経過措置。\n<!-- loj:end-paragraph -->\n"
+        cs = c.changes(SUPP_ARTICLES, new, head="附則")
+        self.assertEqual(c.headline(cs), "附則第一条第二項を加える。")
+        self.assertEqual(c.summary(cs), "附則第一条（追加1）")
+
+    def test_note_when_two_supplements(self):
+        cs = c.changes(supp("１　施行する。"), supp("１　改めて施行する。"), head="附則", note="制定附則")
+        self.assertEqual(c.headline(cs), "附則第一項（制定附則）を改める。")
+        self.assertEqual(c.summary(cs), "附則（制定附則）（変更1）")
+
+    def test_main_paragraph_outside_article(self):
+        cs = c.changes(supp("１　a"), supp("１　b"))
+        self.assertEqual(c.headline(cs), "本則第一項を改める。")
+
+
+class RevChanges(unittest.TestCase):
+    """版の変更の一覧は、本則と附則の両方を比べる。"""
+
+    def rev(self, files: dict[str, str]):
+        from loj_site import document, model
+        law = {"supplements": [{"key": "original", "title": "制定附則"}],
+               "documents": [{"path": "main.md", "parent": "main"},
+                             {"path": "supplement.md", "parent": "supplement/original"}]}
+        docs = document.read_version(law, lambda path: files[path])
+        return model.Rev({}, law, docs, {d["parent"]: files[d["path"]] for d in law["documents"]})
+
+    def test_only_supplement_changed(self):
+        from loj_site import model
+        old = self.rev({"main.md": law(BASE), "supplement.md": supp("１　施行する。")})
+        new = self.rev({"main.md": law(BASE), "supplement.md": supp("１　施行する。", "２　経過措置。")})
+        cs = model.rev_changes(old, new)
+        self.assertEqual(c.headline(cs), "附則第二項を加える。")
+        self.assertEqual(c.summary(cs), "附則（追加1）")
+
+    def test_main_then_supplement(self):
+        from loj_site import model
+        old = self.rev({"main.md": law(BASE), "supplement.md": supp("１　施行する。")})
+        new = self.rev({"main.md": law(BASE + [("c", "海の日", "七月二十日")]),
+                        "supplement.md": supp("１　施行する。", "２　経過措置。")})
+        cs = model.rev_changes(old, new)
+        self.assertEqual(c.headline(cs), "第二条の表に「海の日」（七月二十日）を加える、附則第二項を加える。")
+        self.assertEqual(c.summary(cs), "第二条（追加1）、附則（追加1）")
+
 
 if __name__ == "__main__":
     unittest.main()

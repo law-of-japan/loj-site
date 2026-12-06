@@ -53,7 +53,7 @@ class Rev:
     data: dict
     law: dict
     docs: list[Document]
-    main_md: str
+    texts: dict[str, str]              # scope（main・supplement/original等）ごとの本文。分割したファイルはつなぐ
     index: int = 0
     prev: "Rev | None" = None
     next: "Rev | None" = None
@@ -219,8 +219,10 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
             with open(os.path.join(vdir, path), encoding="utf-8") as f:
                 return f.read()
 
-        main_md = "".join(read(d["path"]) for d in law.get("documents", []) if d["parent"] == "main")
-        rev = Rev(data, law, read_version(law, read), main_md, index=i)
+        texts: dict[str, str] = {}
+        for d in law.get("documents", []):
+            texts[d["parent"]] = texts.get(d["parent"], "") + read(d["path"])
+        rev = Rev(data, law, read_version(law, read), texts, index=i)
         basis = data.get("basis") or []
         if basis:
             rev.relation = relations.get(basis[0].get("relation"))
@@ -232,7 +234,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         if not rev.prev:
             continue
         base = next((r for r in revs if r.id == hi.based_on_id(rev.data)), rev.prev)
-        rev.changes = ch.changes(base.main_md, rev.main_md)
+        rev.changes = rev_changes(base, rev)
         rev.summary = ch.summary(rev.changes)
         note = notes.get((rev.relation or {}).get("id"), {}) or notes.get(rev.id, {})
         if "headline" in note:
@@ -243,8 +245,8 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
             if text:
                 rev.headline = {"text": text, "by": "machine", "sources": []}
             else:
-                name = amending_label(rev.relation, registry)
-                rev.headline = {"text": f"{name}による改正（{rev.summary}）", "by": "title", "sources": []}
+                text = ch.title_headline(amending_label(rev.relation, registry), rev.summary)
+                rev.headline = {"text": text, "by": "title", "sources": []}
         if "reason" in note:
             rev.reason = note["reason"]
 
@@ -256,6 +258,27 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         coverage_date=coverage_confirmed_on(repo),
         sources={s["id"]: s for s in history.get("sources", [])},
     )
+
+
+def rev_changes(base: Rev, rev: Rev) -> list[dict]:
+    """基礎の版からの変更の一覧。本則・附則等の組（scope）ごとに本文を比べ、本則、附則の順に並べる。
+
+    附則の条・項の名前は、附則の見出しのラベルを頭に付ける（document.unit_labelと同じ。例: 附則第一条）。
+    """
+    docs: dict[str, Document] = {}
+    for d in rev.docs + base.docs:              # 名前は新しい版の文書による。削られた組だけ基礎の版による
+        docs.setdefault(d.scope, d)
+    out: list[dict] = []
+    for scope in list(rev.texts) + [s for s in base.texts if s not in rev.texts]:
+        doc = docs.get(scope)
+        if doc is None or doc.scope == "main":
+            head, note = "", ""
+        elif doc.is_supplement:
+            head, note = doc.label or "附則", doc.note
+        else:
+            head, note = doc.title, ""
+        out += ch.changes(base.texts.get(scope, ""), rev.texts.get(scope, ""), head=head, note=note)
+    return out
 
 
 def amending_label(relation: dict | None, registry: dict[str, dict]) -> str:

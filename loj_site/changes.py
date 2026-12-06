@@ -2,7 +2,7 @@
 
 loj-view の試作 changes.py から移したもの。版とその基礎の版（basedOn）の本文を比べ、
 変わった構造単位の一覧を作る。表の行は`key`で、項は条と項番号で突き合わせる。一覧から、
-変更が小さいときだけ一言の文を作る。
+変更が小さいときだけ一言の文を作る。本則と附則は、組ごとに本文を比べる（`changes`の`head`）。
 
 位置と`key`による突き合わせであり、条の同一性や改正法による改正箇所を示すものではない。
 一言は改正の内容の機械的な言い換えで、改正の趣旨は書かない（編集の層 loj-notes で補う）。
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+
+from .document import HEADING, article_number
 
 MARK = re.compile(r"^<!--\s*loj:([a-z-]+)(.*?)-->\s*$")
 ATTR = re.compile(r"(\w+)=(\S+)")
@@ -39,8 +41,10 @@ def parse(md: str):
     rows: dict[tuple, Row] = {}
     order: list[tuple] = []
     for line in md.splitlines():
-        if line.startswith("## "):
-            article = line[3:].strip()
+        h = HEADING.match(line)
+        if h:
+            text = h.group(2).strip()
+            article = text if article_number(text) is not None else None   # 附則の見出し等は条でない
             continue
         m = MARK.match(line)
         if m:
@@ -74,8 +78,15 @@ def parse(md: str):
     return paras, rows, order
 
 
-def para_label(article: str, number: str) -> str:
-    return f"{article}第{kanji(int(number))}項" if number.isdigit() else article
+def para_label(article: str, number: str, note: str = "") -> str:
+    """項の表示名。`note`は附則が二つ以上あるときの区別の名前で、最後に括弧で添える（例: 附則第一項（制定附則））。"""
+    tail = f"（{note}）" if note else ""
+    return f"{article}第{kanji(int(number))}項{tail}" if number.isdigit() else article + tail
+
+
+def where(c: dict) -> str:
+    """変更のあった条（条の外の項なら、その組）の表示名。"""
+    return para_label(c["article"], "", c.get("note", ""))
 
 
 def kanji(n: int) -> str:
@@ -87,8 +98,13 @@ def kanji(n: int) -> str:
     return d[n // 10] + "十" + (d[n % 10] if n % 10 else "")
 
 
-def changes(old_md: str, new_md: str) -> list[dict]:
-    """変更の一覧。各項目は op（add／delete／replace）と、単位の種類・位置・前後の内容。"""
+def changes(old_md: str, new_md: str, head: str = "", note: str = "") -> list[dict]:
+    """変更の一覧。各項目は op（add／delete／replace）と、単位の種類・位置・前後の内容。
+
+    一つの組（本則、または一つの附則）の本文を比べる。`article`は条の表示名で、`head`（附則なら
+    見出しのラベル「附則」）を頭に付ける（例: 附則第一条）。条の外の項は`head`（本則なら「本則」）を
+    名前とする。`note`は附則が二つ以上あるときの区別の名前。表示名は document.unit_label と揃える。
+    """
     op_, or_, _ = parse(old_md)
     np_, nr_, norder = parse(new_md)
     out = []
@@ -117,25 +133,28 @@ def changes(old_md: str, new_md: str) -> list[dict]:
         if k not in nr_:
             out.append({"op": "delete", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
                         "before": r.cells})
+    for c in out:
+        c["article"] = head + c["article"].split()[0] if c["article"] else (head or "本則")
+        c["note"] = note
     return out
 
 
 def phrase(c: dict) -> str:
     """一つの変更を文にする。表の行は一つ目の欄を名前、二つ目の欄を括弧書きにする。"""
     if c["unit"] == "row":
-        where = f"{c['article']}の表"
+        place = f"{where(c)}の表"
         if c["op"] == "add":
-            return f"{where}に「{c['after'][0]}」（{c['after'][1]}）を加える" if len(c["after"]) > 1 else f"{where}に「{c['after'][0]}」を加える"
+            return f"{place}に「{c['after'][0]}」（{c['after'][1]}）を加える" if len(c["after"]) > 1 else f"{place}に「{c['after'][0]}」を加える"
         if c["op"] == "delete":
-            return f"{where}から「{c['before'][0]}」（{c['before'][1]}）を削る" if len(c["before"]) > 1 else f"{where}から「{c['before'][0]}」を削る"
+            return f"{place}から「{c['before'][0]}」（{c['before'][1]}）を削る" if len(c["before"]) > 1 else f"{place}から「{c['before'][0]}」を削る"
         b, a = c["before"], c["after"]
         changed = [i for i in range(max(len(a), len(b))) if (b[i:i + 1] or [""])[0] != (a[i:i + 1] or [""])[0]]
         if changed == [1]:
-            return f"{where}の「{a[0]}」を「{b[1]}」から「{a[1]}」に改める"
+            return f"{place}の「{a[0]}」を「{b[1]}」から「{a[1]}」に改める"
         if 0 in changed:
-            return f"{where}の「{b[0]}」を「{a[0]}」に改める"
-        return f"{where}の「{a[0]}」を改める"
-    label = para_label(c["article"], c["number"])
+            return f"{place}の「{b[0]}」を「{a[0]}」に改める"
+        return f"{place}の「{a[0]}」を改める"
+    label = para_label(c["article"], c["number"], c.get("note", ""))
     return {"add": f"{label}を加える", "delete": f"{label}を削る", "replace": f"{label}を改める"}[c["op"]]
 
 
@@ -157,13 +176,13 @@ def headline(cs: list[dict]) -> str | None:
         if c["unit"] == "row" and c["op"] in ("add", "delete"):
             group = [c]
             while (i + len(group) < len(cs) and cs[i + len(group)]["unit"] == "row"
-                   and cs[i + len(group)]["op"] == c["op"] and cs[i + len(group)]["article"] == c["article"]):
+                   and cs[i + len(group)]["op"] == c["op"] and where(cs[i + len(group)]) == where(c)):
                 group.append(cs[i + len(group)])
             if len(group) > 1:
                 side = "after" if c["op"] == "add" else "before"
                 names = "".join(name_with_date(g[side]) for g in group)
                 verb = f"に{names}を加える" if c["op"] == "add" else f"から{names}を削る"
-                parts.append(f"{c['article']}の表{verb}")
+                parts.append(f"{where(c)}の表{verb}")
                 i += len(group)
                 continue
         parts.append(phrase(c))
@@ -175,10 +194,14 @@ def summary(cs: list[dict]) -> str:
     """概要: 条ごとに変わった単位の数。"""
     by = {}
     for c in cs:
-        by.setdefault(c["article"], []).append(c["op"])
+        by.setdefault(where(c), []).append(c["op"])
     parts = []
     for art, ops in by.items():
         counts = {o: ops.count(o) for o in ("add", "replace", "delete") if o in ops}
         parts.append(art + "（" + "・".join(f"{ {'add': '追加', 'replace': '変更', 'delete': '削除'}[o]}{n}" for o, n in counts.items()) + "）")
     return "、".join(parts)
 
+
+def title_headline(name: str, summary: str) -> str:
+    """一言がないときに代える文: 改正法の題名と概要。概要が空なら（変わった単位を数えられないとき）括弧を付けない。"""
+    return f"{name}による改正" + (f"（{summary}）" if summary else "")
