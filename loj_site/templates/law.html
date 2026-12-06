@@ -25,7 +25,9 @@
   <p class="sub">{{ law.number }}</p>
 </header>
 
-{% if not law.confirmed %}
+{% if not law.revs %}
+<div class="notice warn" role="note"><strong class="notice-head">条文をまだ載せていない</strong>施行日が確定しない等の理由で、この法令の版を載せていません。</div>
+{% elif not law.confirmed %}
 <div class="notice warn" role="note"><strong class="notice-head">今の条文まで揃っていない</strong>この法令は途中の改正までしか収録していません。表示している「今の条文」は、実際の今の条文と違うことがあります。</div>
 {% endif %}
 {% for r in future %}
@@ -71,6 +73,7 @@
 {% endif %}
 {% endif %}
 
+{% if law.revs %}
 <section class="block">
   <h2>改正の年表</h2>
   <ol class="timeline">
@@ -84,15 +87,18 @@
   </details>
   {% endif %}
 </section>
+{% endif %}
 
 <section class="block">
   <h2>この法令について</h2>
   <dl class="facts">
-    {% if law.original_title != law.title %}
+    {% if law.original_title and law.original_title != law.title %}
     <div><dt>原文の題名</dt><dd>{{ law.original_title }}</dd></div>
     {% endif %}
-    <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed %}（制定から今の条文までの改正をすべて収録していることを確かめた日）{% endif %}</dd></div>
+    <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed and law.revs %}（制定から今の条文までの改正をすべて収録していることを確かめた日）{% endif %}</dd></div>
+    {% if law.revs %}
     <div><dt>引用・確認</dt><dd>{% if cur %}<a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a><br>{% endif %}<a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></dd></div>
+    {% endif %}
   </dl>
 </section>
 {% endblock %}

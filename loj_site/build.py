@@ -93,7 +93,7 @@ class Site:
 
 def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     base = ["laws", law.rid]
-    idx = law.confirmed                     # 今の条文まで揃った法令だけ検索エンジンに載せる
+    idx = law.confirmed and bool(law.revs)  # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる
     cur = law.current
     amendments = [r for r in law.revs if r.relation]
     url = site.cfg.url
@@ -143,9 +143,10 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
                   promulgated=rel.get("promulgated") or {},
                   reason_sources=(rev.reason or {}).get("sources", []))
 
-    # 日付で引く
-    site.page("at.html", base + ["at"], False, **ctx,
-              table=[[r.date, r.id, r.label] for r in law.revs])
+    # 日付で引く（引ける版がないときは作らない）
+    if law.revs:
+        site.page("at.html", base + ["at"], False, **ctx,
+                  table=[[r.date, r.id, r.label] for r in law.revs])
 
 
 def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, dict]):
