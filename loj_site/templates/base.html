@@ -26,8 +26,8 @@
 {% block crumbs %}{% endblock %}
 {% block main %}{% endblock %}
 <footer class="site-foot">
-  <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。「LoJによる要約」と示した説明は、本文ではありません。</p>
-  <p>{{ jp(built.date()) }} {{ built.strftime('%H:%M') }}（日本時間）に作成。今の版は{{ jp(today) }}の時点で選んでいます。</p>
+  <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。</p>
+  <p>今の条文は{{ jp(today) }}時点で選んでいます。</p>
 </footer>
 </main>
 <script src="{{ u('assets') }}site.js"></script>

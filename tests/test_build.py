@@ -104,6 +104,20 @@ class HolidaySite(unittest.TestCase):
         same = self.read("laws", LAW, "v", "ry273we4", "text", "main", "article", "1", "index.html")
         self.assertIn("今の条文と同じです", same)
 
+    def test_unit_history_note(self):
+        """条の変遷は番号による対応であり、条の移動を判断していないことを示す（docs/policy.md「版の突き合わせ」）。"""
+        html = self.read("laws", LAW, "text", "main", "article", "2", "index.html")
+        self.assertIn("番号で対応させて並べたもので、条の移動があったかどうかは判断していません。", html)
+
+    def test_footer(self):
+        """全ページの下部に、正本でない旨と、今の条文を選んだ日を一文ずつ出す（docs/policy.md「サイトの文言」）。"""
+        for page in self.pages():
+            with open(page, encoding="utf-8") as f:
+                foot = f.read().split('<footer class="site-foot">')[1]
+            with self.subTest(page=page):
+                self.assertIn("法令の本文の正は", foot)
+                self.assertIn("今の条文は2026年（令和8年）12月6日時点で選んでいます。", foot)
+
     def test_amendment_page(self):
         html = self.read("laws", LAW, "amendments", "20140530-law-43", "index.html")
         self.assertIn("第二條の表に「山の日」（八月十一日）を加える。", html)
