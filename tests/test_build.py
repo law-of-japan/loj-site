@@ -242,6 +242,7 @@ coverage:
         self.assertNotIn("今の条文まで揃っていない", self.html)
         self.assertNotIn("<h2>改正の年表</h2>", self.html)
         self.assertNotIn("原文の題名", self.html)
+        self.assertNotIn("すべて収録していることを確かめた日", self.html)
 
     def test_not_indexed_without_revisions(self):
         """収録が揃っていると記録されていても、載せる版がなければ検索エンジンに載せない。"""
