@@ -46,7 +46,22 @@
 - URLのパスは、正本の識別子（Record ID、revision_id、ノードID）と機械的に対応させる。
 - `/laws/{Record ID}/`の直下の語（`text`・`amendments`・`v`・`at`）はサイトが決める。ノードIDは必ず`text/`の下に置き、サイトの語とぶつからないようにする。
 - 版ページ（`/laws/{Record ID}/v/{revision_id}/`）は、ある版に固定した参照先とする。後の改正があっても中身を変えない。
-- 附則に条がある法令のURLは検討中である（[#2](https://github.com/law-of-japan/loj-site/issues/2)）。
+
+### 附則
+
+2026-12-06に決めた（[#2](https://github.com/law-of-japan/loj-site/issues/2)）。
+
+- 附則の条・項も、ノードIDをそのまま`text/`の下に置く。附則のための語は作らない。
+  - 条形式の附則: `/laws/{Record ID}/text/supplement/{key}/article/{number}/`
+  - 項形式の附則: `/laws/{Record ID}/text/supplement/{key}/paragraph/{number}/`
+  - 理由: 本則の条（`text/main/article/{number}/`）とはscopeの部分が違うので、番号が同じでもぶつからない。独自の語や短い形を作ると、識別子との対応の規則が二つになる。
+- 附則の`key`（`original`等）はURLに出るが、ページの文言には出さない。`key`の記録訂正はノードIDの変更になり、URLも変わる。番号の変更と同じ扱いとし、転送は作らない。
+- 改正法の附則は改正法のRecordに属する。改正法の本文を載せるときは、改正法のRecord IDの下に同じ規則で置き、被改正法令のURLの下には置かない。
+- 附則の条・項の表示名は、附則の見出しの原文のラベル（字間を除く）を頭に付け、「附則第一条」「附則第一項」とする。本則の条は「第一条」のままとする。
+  - `supplements[].title`（「制定附則」等）は頭に使わない。原文の見出しではなく、引用の普通の呼び方とも違うためである。
+  - 一つの版に附則が二つ以上あるときだけ、区別のために`title`を括弧で添える（例: 「附則第一条（制定附則）」）。
+- 法令ページの目次では、本則の後に附則の小見出しを置き、その下に附則の条・項を並べる。
+- 検索エンジンへの載せ方と版の突き合わせは、本則と同じ規則による。本則の条と附則の条を、番号が同じでも突き合わせない。
 
 ### 今の版
 
@@ -72,6 +87,5 @@
 | issue | 論点 |
 |---|---|
 | [#1](https://github.com/law-of-japan/loj-site/issues/1) | 一般の人向けの字体の扱い |
-| [#2](https://github.com/law-of-japan/loj-site/issues/2) | 附則に条がある法令のURL |
 | [#3](https://github.com/law-of-japan/loj-site/issues/3) | サイト中の説明の文言（ノイズになる説明を削る） |
 | [#4](https://github.com/law-of-japan/loj-site/issues/4) | 法令ページに載せるものと順序、最初に見せるものと折りたたむもの |

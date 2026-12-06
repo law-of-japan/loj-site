@@ -86,8 +86,14 @@ class Node:
 @dataclass
 class Document:
     scope: str                        # main / supplement/original 等
-    title: str                        # 本則・附則等の表示名
+    title: str                        # 本則・附則等の表示名（附則は`supplements[].title`）
     children: list[Node] = field(default_factory=list)
+    label: str = ""                   # 附則の見出しの原文のラベル（字間を除く。例: 附則）
+    note: str = ""                    # 附則が二つ以上あるとき、区別のために添える名前
+
+    @property
+    def is_supplement(self) -> bool:
+        return self.scope.startswith("supplement/")
 
     def walk(self):
         for c in self.children:
@@ -162,6 +168,8 @@ def parse(md: str, scope: str, title: str) -> Document:
                 doc.children.append(article)
             else:
                 article = None
+                if doc.is_supplement and not doc.label and not doc.children:
+                    doc.label = text.replace("\u3000", "")      # 附則の最初の見出し（HEAD-03）
                 doc.children.append(Node("heading", "", title=text, level=len(h.group(1))))
             continue
         if stack:
@@ -185,19 +193,43 @@ def scope_title(law: dict, scope: str) -> str:
 
 
 def read_version(law: dict, read) -> list[Document]:
-    """版パッケージの`law.yaml`の`documents`の順に、本文を読む。`read(path)`は本文の文字列を返す。"""
+    """版パッケージの`law.yaml`の`documents`の順に、本文を読む。`read(path)`は本文の文字列を返す。
+
+    附則の見出しは、その附則の最初のファイルにだけある（HEAD-03）。後続のファイルにも同じラベルを付ける。
+    附則が二つ以上あるときは、区別のために`supplements[].title`を添える。
+    """
     docs = []
+    labels: dict[str, str] = {}
     for d in law.get("documents", []):
         scope = d["parent"]
-        docs.append(parse(read(d["path"]), scope, scope_title(law, scope)))
+        doc = parse(read(d["path"]), scope, scope_title(law, scope))
+        if doc.is_supplement:
+            doc.label = labels.setdefault(scope, doc.label or "附則")
+        docs.append(doc)
+    supplements = {d.scope for d in docs if d.is_supplement}
+    if len(supplements) > 1:
+        for doc in docs:
+            if doc.is_supplement:
+                doc.note = doc.title
     return docs
 
 
 def unit_label(node: Node, doc: Document) -> str:
-    """条・項の表示名（例: 第二條、附則第一項）。"""
+    """条・項の表示名（例: 第二條、附則第一条、附則第一項）。
+
+    附則の条・項には、附則の見出しのラベルを頭に付け、本則の条と区別する。附則が二つ以上あれば、
+    区別のための名前を括弧で添える（例: 附則第一条（制定附則））。
+    """
+    if doc.is_supplement:
+        head = doc.label or "附則"
+        tail = f"（{doc.note}）" if doc.note else ""
+    else:
+        head, tail = "", ""
     if node.kind == "article":
-        return node.title.split()[0] if node.title else f"第{node.number}条"
+        return head + (node.title.split()[0] if node.title else f"第{node.number}条") + tail
     if node.kind == "paragraph":
+        if doc.is_supplement:
+            return head + (f"第{to_kanji(int(node.number))}項" if node.number.isdigit() else "") + tail
         return f"{doc.title}第{to_kanji(int(node.number))}項" if node.number.isdigit() else doc.title
     return node.id
 

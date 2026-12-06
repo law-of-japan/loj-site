@@ -39,6 +39,27 @@ SUPP = """# 附　則
 <!-- loj:end-paragraph -->
 """
 
+SUPP_ARTICLES = """# 附　則
+## 第一条
+<!-- loj:paragraph number=1 -->
+この法律は、公布の日から施行する。
+<!-- loj:end-paragraph -->
+## 第二条から第三条まで
+<!-- loj:paragraph number=1 -->
+削除
+<!-- loj:end-paragraph -->
+"""
+
+SUPP_ARTICLES_REST = """## 第四条
+<!-- loj:paragraph number=1 -->
+経過措置の文。
+<!-- loj:end-paragraph -->
+"""
+
+
+def read_law(law: dict, files: dict[str, str]) -> list:
+    return d.read_version(law, lambda path: files[path])
+
 
 class NumbersTest(unittest.TestCase):
     def test_kanji(self):
@@ -80,6 +101,48 @@ class ParseTest(unittest.TestCase):
         units = doc.units()
         self.assertEqual([u.id for u in units], ["supplement/original/paragraph/1"])
         self.assertEqual(d.unit_label(units[0], doc), "附則第一項")
+
+    def test_supplement_articles_differ_from_main(self):
+        law = {"supplements": [{"key": "original", "title": "制定附則"}],
+               "documents": [{"path": "main.md", "parent": "main"},
+                             {"path": "s1.md", "parent": "supplement/original"},
+                             {"path": "s2.md", "parent": "supplement/original"}]}
+        docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP_ARTICLES_REST})
+        units = [(u.id, d.unit_label(u, doc)) for doc in docs for u in doc.units()]
+        self.assertEqual(units, [
+            ("main/article/1", "第一條"), ("main/article/2-2", "第二条の二"),
+            ("main/article/66:68", "第六十六条から第六十八条まで"),
+            ("supplement/original/article/1", "附則第一条"),
+            ("supplement/original/article/2:3", "附則第二条から第三条まで"),
+            # 附則の見出しのない後続のファイルにも、最初のファイルのラベルを付ける
+            ("supplement/original/article/4", "附則第四条"),
+        ])
+        ids = [i for i, _ in units]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_several_supplements_are_told_apart(self):
+        law = {"supplements": [{"key": "original", "title": "制定附則"}, {"key": "h11", "title": "平成十一年法律第百六十号附則"}],
+               "documents": [{"path": "main.md", "parent": "main"},
+                             {"path": "s1.md", "parent": "supplement/original"},
+                             {"path": "s2.md", "parent": "supplement/h11"}]}
+        docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP})
+        labels = [d.unit_label(u, doc) for doc in docs if doc.is_supplement for u in doc.units()]
+        self.assertEqual(labels, ["附則第一条（制定附則）", "附則第二条から第三条まで（制定附則）",
+                                  "附則第一項（平成十一年法律第百六十号附則）"])
+
+    def test_toc_groups(self):
+        from loj_site import model
+        law = {"supplements": [{"key": "original", "title": "制定附則"}],
+               "documents": [{"path": "main.md", "parent": "main"},
+                             {"path": "s1.md", "parent": "supplement/original"},
+                             {"path": "s2.md", "parent": "supplement/original"}]}
+        docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP_ARTICLES_REST})
+        rev = model.Rev({}, law, docs, "")
+        groups = [(name, [u.label for u in units]) for name, units in rev.unit_groups()]
+        self.assertEqual(groups, [
+            ("", ["第一條", "第二条の二", "第六十六条から第六十八条まで"]),
+            ("附則", ["附則第一条", "附則第二条から第三条まで", "附則第四条"]),
+        ])
 
 
 class DatesTest(unittest.TestCase):
