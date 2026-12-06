@@ -13,6 +13,8 @@ TOKENS = (ASSETS / "dads" / "tokens.css").read_text(encoding="utf-8")
 SITE = (ASSETS / "site.css").read_text(encoding="utf-8")
 
 DARK = "@media screen and (prefers-color-scheme: dark)"
+SYSTEM_DARK = 'html:not([data-theme="light"]) {'  # the system prefers dark, and the reader did not pick light
+EXPLICIT_DARK = 'html[data-theme="dark"] {'      # the reader picked dark with the 配色の切替
 DECL = re.compile(r"(--[\w-]+)\s*:\s*([^;]+);")
 VAR = re.compile(r"^var\((--[\w-]+)\)$")
 
@@ -26,12 +28,15 @@ def root_block(css, start=0):
     return m.group(1)
 
 
+def selector_block(css, selector):
+    return re.compile(r"\{([^}]*)\}").search(css, css.index(selector) + len(selector) - 1).group(1)
+
+
 def scheme(dark):
     tokens = declarations(root_block(TOKENS))
     roles = declarations(root_block(SITE))
     if dark:
-        at = SITE.index(DARK)
-        roles.update(declarations(root_block(SITE, at)))
+        roles.update(declarations(selector_block(SITE, SYSTEM_DARK)))
     return {**tokens, **roles}
 
 
@@ -80,12 +85,14 @@ TEXT_PAIRS = [
     ("--warn", "--warn-bg", "LoJによる要約のラベル"), ("--ok", "--bg", "コピーの知らせ"), ("--ng", "--bg", "日付の知らせ"),
     ("--ink-strong", "--surface", "表の見出しのセル"), ("--ink", "--hover-bg", "目次の項目のhover"),
     ("--muted", "--hover-bg", "目次の書き出しのhover"),
+    ("--button", "--paper", "配色の切替の文字"), ("--button-hover", "--button-hover-bg", "配色の切替の文字（hover）"),
+    ("--button-active", "--button-active-bg", "配色の切替の文字（押下）"),
     ("--ink", "--info-bg", "注釈ブロックの文字"), ("--link", "--info-bg", "注釈ブロックのリンク"),
 ]
 NON_TEXT_PAIRS = [
     ("--border", "--paper", "入力欄・チップの枠"), ("--border", "--bg", "入力欄の枠（地）"),
     ("--accent", "--paper", "ボタンの枠"), ("--ok", "--paper", "帯の枠（同じ）"), ("--warn", "--paper", "帯・LoJによる要約の枠"),
-    ("--accent", "--bg", "年表の今の版の印"),
+    ("--accent", "--bg", "年表の今の版の印"), ("--button", "--paper", "配色の切替の枠"),
 ]
 
 
@@ -110,7 +117,7 @@ class ContrastTest(unittest.TestCase):
 
     def test_dark_scheme_overrides_every_color_role(self):
         light = declarations(root_block(SITE))
-        dark = declarations(root_block(SITE, SITE.index(DARK)))
+        dark = declarations(selector_block(SITE, SYSTEM_DARK))
         fixed = {"--focus-ring", "--focus-outline"}  # DADS: never changed
         colors = {k for k, v in light.items() if "color" in v} - fixed
         self.assertEqual(sorted(colors - dark.keys()), [])
@@ -123,15 +130,30 @@ class ContrastTest(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(sorted(used - tokens.keys()), [])
 
+    def test_dark_scheme_blocks_declare_the_same_values(self):
+        # the dark scheme is written twice: once for the system's preference, once for the reader's choice
+        system = selector_block(SITE, SYSTEM_DARK)
+        explicit = selector_block(SITE, EXPLICIT_DARK)
+        self.assertNotEqual(declarations(system), {})
+        self.assertEqual(declarations(explicit), declarations(system))
+        self.assertIn("color-scheme: dark", explicit)
+
     def test_dark_scheme_is_for_screens_only(self):
         # printing from a dark browser must still give the light scheme on paper
         queries = re.findall(r"@media[^{]*prefers-color-scheme:\s*dark[^{]*\{", SITE)
         self.assertEqual([q for q in queries if not q.startswith(DARK)], [])
+        # the reader's choice, too: every rule on data-theme is inside a screen-only @media
+        for m in re.finditer(r'html(?::not\()?\[data-theme="(?:light|dark)"\]', SITE):
+            before = SITE[:m.start()]
+            query = before[before.rindex("@media"):]
+            with self.subTest(at=m.start()):
+                self.assertTrue(query.startswith("@media screen"), query[:40])
+                self.assertEqual(query.count("{") - query.count("}"), 1)
 
     def test_no_raw_color_values(self):
         # colors are written by role and resolved through the tokens, so that the tests above see them
         templates = ASSETS.parent / "templates"
-        for path in [ASSETS / "site.css", *sorted(templates.glob("*.html"))]:
+        for path in [ASSETS / "site.css", ASSETS / "theme.js", *sorted(templates.glob("*.html"))]:
             name = path.name
             text = path.read_text(encoding="utf-8")
             with self.subTest(file=name):

@@ -66,7 +66,10 @@ class Site:
         self.env = Environment(loader=PackageLoader("loj_site", "templates"),
                                autoescape=select_autoescape(["html", "xml"]),
                                trim_blocks=True, lstrip_blocks=True)
-        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, cfg=cfg, today=today, built=built)
+        with open(os.path.join(HERE, "assets", "theme.js"), encoding="utf-8") as f:
+            theme_js = f.read()  # inlined into <head>, so that the chosen scheme applies before the page is drawn
+        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, cfg=cfg, today=today, built=built,
+                                theme_js=theme_js)
         self.sitemap: list[str] = []
 
     def page(self, template: str, parts: list[str], index: bool, **ctx):

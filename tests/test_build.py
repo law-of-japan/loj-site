@@ -70,6 +70,22 @@ class HolidaySite(unittest.TestCase):
             with self.subTest(page=os.path.relpath(page, self.out)):
                 self.assertEqual(len(ids), len(set(ids)))
 
+    def test_theme_button_on_every_page(self):
+        # 配色の切替は、loj-spec-siteと同じボタンと同じtheme.js（同じ保存の鍵）による
+        button = ('<button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button"'
+                  ' aria-label="テーマ：表示の配色を切り替える">')
+        for page in self.pages():
+            with open(page, encoding="utf-8") as f:
+                html = f.read()
+            with self.subTest(page=os.path.relpath(page, self.out)):
+                head = html[:html.index("</head>")]
+                self.assertEqual(head.count('const KEY = "loj-theme"'), 1)
+                self.assertLess(head.index("loj-theme"), head.index("site.css"))
+                self.assertEqual(html.count(button), 1)
+                self.assertIn('<span class="theme-text">テーマ</span>', html)
+                self.assertNotIn("aria-pressed=", html)  # the script sets it
+                self.assertLess(html.index(button), html.index("window.lojTheme.connectAll();"))
+
     def test_versions_are_not_indexed(self):
         self.assertIn('name="robots" content="noindex"', self.read("laws", LAW, "v", "y910yene", "index.html"))
         self.assertNotIn('name="robots"', self.read("laws", LAW, "index.html"))
