@@ -120,6 +120,11 @@ class HolidaySite(unittest.TestCase):
         version = self.read("laws", LAW, "v", "9m198xvh", "index.html")
         self.assertIn("2019年（令和元年）5月1日施行の版（平成二十九年法律第六十三号による改正後）", version)
 
+    def test_at_page_first_date(self):
+        """日付で引くページは、最初の版の日付をほかのページと同じ形でJavaScriptに渡す（#24）。"""
+        html = self.read("laws", LAW, "at", "index.html")
+        self.assertIn('data-first="1948年（昭和23年）7月20日"', html)
+
     def test_footer(self):
         """全ページの下部に、正本でない旨と、今の条文を選んだ日を一文ずつ出す（docs/policy.md「サイトの文言」）。"""
         for page in self.pages():
@@ -128,6 +133,23 @@ class HolidaySite(unittest.TestCase):
             with self.subTest(page=page):
                 self.assertIn("法令の本文の正は", foot)
                 self.assertIn("今の条文は2026年（令和8年）12月6日時点で選んでいます。", foot)
+                self.assertIn('<a href="/base/about/">このサイトについて</a>', foot)
+
+    def test_report_link(self):
+        """誤りを知らせるリンクは、見ていたページのURLを入れてフォームを開く（docs/policy.md「誤りの知らせ先」）。"""
+        html = self.read("laws", LAW, "index.html")
+        self.assertIn('href="https://github.com/law-of-japan/loj-site/issues/new?template=report.yml'
+                      '&amp;page=https%3A//example.org/base/laws/19480720-law-178/">誤りを知らせる</a>', html)
+        # URLのない404のページでは、ページを入れずに開く
+        self.assertIn('href="https://github.com/law-of-japan/loj-site/issues/new?template=report.yml">誤りを知らせる</a>',
+                      self.read("404.html"))
+
+    def test_about_page(self):
+        """説明のページは検索エンジンに載せ、字体が原文のままであることを書く（docs/policy.md「字体」）。"""
+        html = self.read("about", "index.html")
+        self.assertNotIn('name="robots"', html)
+        self.assertIn("https://example.org/base/about/", self.read("sitemap.xml"))
+        self.assertIn("本文の字体（「國」「條」等）は原文のままです。", html)
 
     def test_amendment_page(self):
         html = self.read("laws", LAW, "amendments", "20140530-law-43", "index.html")

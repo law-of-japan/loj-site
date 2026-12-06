@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 JST = dt.timezone(dt.timedelta(hours=9))
 FULL_TEXT_LIMIT = 6000      # 今の条文の本文がこの字数より短い法令は、法令ページに全文を載せる（docs/policy.md）
 RECENT_REVISIONS = 3        # 法令ページの改正の年表で、畳まずに見せる新しい版の数（今の版までは必ず見せる）
+REPORT_URL = "https://github.com/law-of-japan/loj-site/issues/new?template=report.yml"  # 誤りの知らせ先（docs/policy.md）
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Config:
     base_path: str
     site_name: str
     laws: list[str]
+    report_url: str = REPORT_URL    # 誤りを知らせるフォーム。`?`を含むこと（サイトは`&page=`で見ていたページのURLを付ける）
 
     def url(self, *parts: str) -> str:
         """サイト内のパス。末尾に`/`を付ける（ディレクトリのページ）。"""
@@ -179,6 +181,7 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
         build_law(site, law, registry)
     build_amending_laws(site, laws, registry)
     site.page("home.html", [], True, laws=laws)
+    site.page("about.html", ["about"], True)
 
     for name in ("site.css", "site.js"):
         with open(os.path.join(HERE, "assets", name), encoding="utf-8") as f:

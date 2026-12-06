@@ -104,8 +104,9 @@ def changes(old_md: str, new_md: str, head: str = "", note: str = "") -> list[di
     一つの組（本則、または一つの附則）の本文を比べる。`article`は条の表示名で、`head`（附則なら
     見出しのラベル「附則」）を頭に付ける（例: 附則第一条）。条の外の項は`head`（本則なら「本則」）を
     名前とする。`note`は附則が二つ以上あるときの区別の名前。表示名は document.unit_label と揃える。
+    変更は、条の本文での順に並べる。
     """
-    op_, or_, _ = parse(old_md)
+    op_, or_, order_old = parse(old_md)
     np_, nr_, norder = parse(new_md)
     out = []
     for k, p in np_.items():
@@ -133,6 +134,19 @@ def changes(old_md: str, new_md: str, head: str = "", note: str = "") -> list[di
         if k not in nr_:
             out.append({"op": "delete", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
                         "before": r.cells})
+    # 条を本文での順に並べる。新しい版にない条は、古い版でその前にあった条の後に置く。
+    # 一つの条の中では、項、表の行の順のまま。
+    pos: dict = {}
+    for t in norder:
+        pos.setdefault(t[1], (len(pos), 0))
+    last = (-1, 0)
+    for i, t in enumerate(order_old, 1):
+        if t[1] in pos:
+            last = pos[t[1]]
+        else:
+            pos[t[1]] = (last[0], i)
+            last = pos[t[1]]
+    out.sort(key=lambda c: pos[c["article"]])
     for c in out:
         c["article"] = head + c["article"].split()[0] if c["article"] else (head or "本則")
         c["note"] = note

@@ -28,6 +28,10 @@
 <footer class="site-foot">
   <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。</p>
   <p>今の条文は{{ jp(today) }}時点で選んでいます。</p>
+  <ul class="foot-links">
+    <li><a href="{{ u('about') }}">このサイトについて</a></li>
+    <li><a href="{{ cfg.report_url }}{% if canonical %}&amp;page={{ canonical|urlencode }}{% endif %}">誤りを知らせる</a></li>
+  </ul>
 </footer>
 </main>
 <script src="{{ u('assets') }}site.js"></script>
