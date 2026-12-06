@@ -47,6 +47,24 @@ class Changes(unittest.TestCase):
         self.assertGreater(len(cs), c.SMALL)
         self.assertIsNone(c.headline(cs))
 
+    def test_articles_in_text_order(self):
+        """項の変わった条が、表の行の変わった条より後にあれば、後に並べる（#23）。"""
+        def two(day: str, third: str) -> str:
+            return law([BASE[0], ("b", "成人の日", day)]) + "\n".join(
+                ["## 第三条", "<!-- loj:paragraph number=1 -->", third, "<!-- loj:end-paragraph -->"]) + "\n"
+        cs = c.changes(two("一月十五日", "休日とする。"), two("一月の第二月曜日", "休日とする（改）。"))
+        self.assertEqual(c.summary(cs), "第二条（変更1）、第三条（変更1）")
+        self.assertEqual([x["article"] for x in cs], ["第二条", "第三条"])
+
+    def test_deleted_article_in_old_place(self):
+        """新しい版にない条は、古い版でその前にあった条の後に置く。"""
+        def art(n: str, text: str) -> str:
+            return f"## 第{n}条\n<!-- loj:paragraph number=1 -->\n{text}\n<!-- loj:end-paragraph -->\n"
+        old = art("一", "削る。") + law(BASE) + art("三", "削る。") + art("四", "残す。")
+        new = law(BASE[:1]) + art("四", "残す（改）。")
+        cs = c.changes(old, new)
+        self.assertEqual(c.summary(cs), "第一条（削除1）、第二条（削除1）、第三条（削除1）、第四条（変更1）")
+
     def test_title_headline_without_summary(self):
         self.assertEqual(c.title_headline("平成三十年法律第五十七号", "第二条（追加1）"),
                          "平成三十年法律第五十七号による改正（第二条（追加1））")
