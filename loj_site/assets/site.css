@@ -174,10 +174,12 @@ a.brand:any-link { font-weight: 700; color: var(--ink); white-space: nowrap; tex
   content: ""; position: absolute; inset: 0; margin: auto; height: calc(44 / 16 * 1rem);
 }
 
-/* the 配色の切替 button, shown only when the page's script runs (the scheme itself is pure CSS) */
+/* the 配色の切替 button, shown only when the page's script runs (the scheme itself is pure CSS).
+   It shows the icon only; its label is in aria-label. */
 .theme { margin-left: auto; }
+.button.theme { min-width: calc(44 / 16 * 1rem); padding-inline: calc(8 / 16 * 1rem); }  /* same weight as .button[data-size="sm"], and later */
 html:not([data-js]) .theme { display: none; }
-.ticon {  /* the button's icon (DADS button with an icon): decorative, its label is the text */
+.ticon {  /* the button's icon (DADS button with an icon): decorative, the button's label is its aria-label */
   flex-shrink: 0; width: 1.25rem; height: 1.25rem; background: currentcolor;
   -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
 }
@@ -350,9 +352,6 @@ ul.plain { padding-left: 1.25em; }
 @media (max-width: 640px) {
   main { padding: 1em 0.9em 4em; }
   .topbar { gap: 0.6em; padding: 0 0.75em; }
-  /* a narrow screen keeps the icon only; the button keeps its label in aria-label */
-  .topbar .theme-text { display: none; }
-  .topbar .theme { min-width: calc(44 / 16 * 1rem); padding-inline: calc(8 / 16 * 1rem); }
   .page-head h1 { font-size: var(--font-size-28); }
   .law-text { padding: 1em 1.1em; font-size: var(--font-size-16); }
   .facts > div { grid-template-columns: 1fr; gap: 0.1em; }

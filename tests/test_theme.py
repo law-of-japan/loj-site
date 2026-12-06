@@ -16,7 +16,7 @@ from pathlib import Path
 ASSETS = Path(__file__).resolve().parent.parent / "loj_site" / "assets"
 THEME = (ASSETS / "theme.js").read_text(encoding="utf-8")
 BUTTON = ('<button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button"'
-          ' aria-label="テーマ：表示の配色を切り替える"><span class="theme-text">テーマ</span></button>')
+          ' aria-label="テーマ：表示の配色を切り替える"></button>')
 
 
 def find_browser():
