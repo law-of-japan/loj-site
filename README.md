@@ -19,7 +19,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 | 日付で引く | `/laws/{Record ID}/at/?date=YYYY-MM-DD` | その日に施行されていた版へ移る（ページのJavaScript） |
 | 改正法のページ | `/laws/{改正法のRecord ID}/` | この法律が改めた法令の一覧 |
 
-GitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日（日本時間の0時過ぎ）作り直す。版ページ・版の中の条・日付で引くページは`noindex`とし、`sitemap.xml`には今の版のページだけを載せる。
+GitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日（日本時間の0時過ぎ）作り直す。版ページ・版の中の条・日付で引くページは`noindex`とし、検索エンジンに載せるページは[docs/policy.md](docs/policy.md#検索エンジン)に書いた。
 
 ## 作り方
 
