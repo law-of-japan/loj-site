@@ -82,7 +82,7 @@ TEXT_PAIRS = [
     ("--paper", "--ok", "チップ（新設）"), ("--paper", "--ng", "チップ（削除）"),
     ("--ink", "--mark", "リンク先の強調"),
     ("--ok", "--ok-bg", "新旧対照の改正後の文字"), ("--ng", "--ng-bg", "新旧対照の改正前の文字"),
-    ("--warn", "--warn-bg", "LoJによる要約のラベル"), ("--ok", "--bg", "コピーの知らせ"), ("--ng", "--bg", "日付の知らせ"),
+    ("--ok", "--bg", "コピーの知らせ"), ("--ng", "--bg", "日付の知らせ"),
     ("--ink-strong", "--surface", "表の見出しのセル"), ("--ink", "--hover-bg", "目次の項目のhover"),
     ("--muted", "--hover-bg", "目次の書き出しのhover"),
     ("--button", "--paper", "配色の切替の文字"), ("--button-hover", "--button-hover-bg", "配色の切替の文字（hover）"),
@@ -90,8 +90,8 @@ TEXT_PAIRS = [
     ("--ink", "--info-bg", "注釈ブロックの文字"), ("--link", "--info-bg", "注釈ブロックのリンク"),
 ]
 NON_TEXT_PAIRS = [
-    ("--border", "--paper", "入力欄・チップの枠"), ("--border", "--bg", "入力欄の枠（地）"),
-    ("--accent", "--paper", "ボタンの枠"), ("--ok", "--paper", "帯の枠（同じ）"), ("--warn", "--paper", "帯・LoJによる要約の枠"),
+    ("--border", "--paper", "入力欄・チップ・LoJの文の印の枠"), ("--border", "--bg", "入力欄の枠（地）"),
+    ("--accent", "--paper", "ボタンの枠"), ("--ok", "--paper", "帯の枠（同じ）"), ("--warn", "--paper", "帯・収録の注意・改正の理由の枠"),
     ("--accent", "--bg", "年表の今の版の印"), ("--button", "--paper", "配色の切替の枠"),
     ("--button-hover", "--button-hover-bg", "配色の切替の枠（hover）"),
     ("--button-active", "--button-active-bg", "配色の切替の枠（押下）"),
