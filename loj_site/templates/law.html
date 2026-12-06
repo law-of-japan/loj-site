@@ -31,11 +31,11 @@
 <div class="notice warn" role="note"><strong class="notice-head">今の条文まで揃っていない</strong>この法令は途中の改正までしか収録していません。表示している「今の条文」は、実際の今の条文と違うことがあります。</div>
 {% endif %}
 {% for r in future %}
-<div class="notice" role="note"><strong class="notice-head">{{ jp(r.date) }}に施行される改正があります</strong>{% if r.relation %}<a href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>{% else %}{{ r.label }}{% endif %}</div>
+<div class="notice" role="note"><strong class="notice-head">{{ jp(r.date) }}に施行される改正があります</strong>{% if r.relation %}<a href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>{% else %}{{ r.name }}{% endif %}</div>
 {% endfor %}
 
 {% if cur %}
-<p class="current-line"><span class="chip">今の条文</span> {{ jp(cur.date) }}施行の版（{{ cur.label }}）</p>
+<p class="current-line"><span class="chip">今の条文</span> {{ jp(cur.date) }}施行の版（{{ cur.name }}）</p>
 
 {% if full %}
 <section class="block">

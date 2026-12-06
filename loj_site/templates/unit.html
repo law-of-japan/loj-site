@@ -9,7 +9,7 @@
 <header class="page-head">
   <p class="kicker">{{ law.title }}</p>
   <h1>{{ unit.label }}</h1>
-  <p class="sub">{% if fixed %}{{ jp(rev.date) }}施行の版（{{ rev.label }}）{% else %}今の条文（{{ jp(rev.date) }}施行の版）{% endif %}</p>
+  <p class="sub">{% if fixed %}{{ jp(rev.date) }}施行の版（{{ rev.name }}）{% else %}今の条文（{{ jp(rev.date) }}施行の版）{% endif %}</p>
 </header>
 
 {% if fixed %}

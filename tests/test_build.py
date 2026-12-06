@@ -109,6 +109,17 @@ class HolidaySite(unittest.TestCase):
         html = self.read("laws", LAW, "text", "main", "article", "2", "index.html")
         self.assertIn("番号で対応させて並べたもので、条の移動があったかどうかは判断していません。", html)
 
+    def test_revision_names(self):
+        """一つの改正法による版の名前は、改正法の法令番号（漢数字）から作る。制定の版は履歴のlabelのまま（#25）。"""
+        html = self.read("laws", LAW, "at", "index.html")
+        self.assertIn(">平成二十九年法律第六十三号による改正後</a>", html)
+        self.assertIn(">昭和四十一年法律第八十六号による改正後</a>", html)
+        self.assertIn(">制定（昭和23年9月28日官報正誤反映）</a>", html)
+        self.assertNotIn("平成29年", html)
+        self.assertNotIn("附則第十条による改正後", html)
+        version = self.read("laws", LAW, "v", "9m198xvh", "index.html")
+        self.assertIn("2019年（令和元年）5月1日施行の版（平成二十九年法律第六十三号による改正後）", version)
+
     def test_footer(self):
         """全ページの下部に、正本でない旨と、今の条文を選んだ日を一文ずつ出す（docs/policy.md「サイトの文言」）。"""
         for page in self.pages():
