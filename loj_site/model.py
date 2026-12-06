@@ -271,8 +271,8 @@ def rev_changes(base: Rev, rev: Rev) -> list[dict]:
     out: list[dict] = []
     scopes = list(rev.texts) + [s for s in base.texts if s not in rev.texts]
     for scope in sorted(scopes, key=lambda s: s != "main"):      # 本則を先に。残りは現れた順
-        doc = docs.get(scope)
-        if doc is None or doc.scope == "main":
+        doc = docs[scope]                       # textsとdocsは同じ`documents`から作るので、組の文書は必ずある
+        if scope == "main":
             head, note = "", ""
         elif doc.is_supplement:
             head, note = doc.label or "附則", doc.note
