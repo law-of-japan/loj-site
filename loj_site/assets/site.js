@@ -1,4 +1,17 @@
 (() => {
+  // 畳んだ中を指すリンク（#…）で来たら、その折りたたみを開く
+  const reveal = () => {
+    if (!location.hash) return;
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const el = document.getElementById(id);
+    if (!el) return;
+    for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    el.scrollIntoView();
+  };
+  reveal();
+  window.addEventListener("hashchange", reveal);
+
   // 共有: リンクをコピーする
   for (const btn of document.querySelectorAll("[data-copy]")) {
     btn.addEventListener("click", async () => {

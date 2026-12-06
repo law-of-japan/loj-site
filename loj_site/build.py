@@ -22,6 +22,8 @@ from .document import to_kanji
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 JST = dt.timezone(dt.timedelta(hours=9))
+FULL_TEXT_LIMIT = 6000      # 今の条文の本文がこの字数より短い法令は、法令ページに全文を載せる（docs/policy.md）
+RECENT_REVISIONS = 3        # 法令ページの改正の年表で、畳まずに見せる新しい版の数
 
 
 @dataclass
@@ -98,9 +100,10 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
                link_rev=lambda rev: (lambda i: url(*base, "v", rev.id, "text", i)))
 
     # 法令ページ
-    site.page("law.html", base, idx, **ctx, amendments=amendments, preview=model.preview,
-              latest=cur if cur and cur.relation else None, future=law.future(site.today),
-              full=cur and sum(len(u.node.plain()) for u in cur.units()) < 6000)
+    revs = list(reversed(law.revs))         # 新しい順
+    site.page("law.html", base, idx, **ctx, preview=model.preview, future=law.future(site.today),
+              recent=revs[:RECENT_REVISIONS], older=revs[RECENT_REVISIONS:],
+              full=bool(cur) and sum(len(u.node.plain()) for u in cur.units()) < FULL_TEXT_LIMIT)
 
     # 条ページ（今の版）
     if cur:

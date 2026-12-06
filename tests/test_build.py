@@ -96,12 +96,62 @@ class HolidaySite(unittest.TestCase):
         self.assertIn("LoJによる要約", noted)
         self.assertIn("いわゆる「振替休日」", noted)
 
+    def test_law_page_short(self):
+        """短い法令: 全文を目次より先に出し、目次は出さない。附則と古い改正は畳み、収録の情報は下部に置く。"""
+        html = self.read("laws", LAW, "index.html")
+        main = html[html.index("<h1>"):]
+        order = ["今の条文</span> 2020年（令和2年）1月1日施行の版", "<h2>今の条文</h2>", "自由と平和を求めて",
+                 '<details class="fold"><summary>附則</summary>', "<h2>改正</h2>",
+                 '<details class="fold"><summary>それより前の9件</summary>', "<h2>この法令について</h2>",
+                 "収録を確認した日"]
+        pos = [main.index(t) for t in order]
+        self.assertEqual(pos, sorted(pos))
+        self.assertNotIn("unit-toc", html)
+        self.assertNotIn("施行される改正があります", html)
+        self.assertNotIn("まだ施行されていない改正はありません", html)
+
     def test_article_history(self):
         law = self.laws[0]
         from loj_site import model
         hist = model.unit_history(law, "main/article/3")
         self.assertEqual([h["rev"].id for h in hist][:3], ["ry273we4", "jq7hf9nx", "xfa0tvfn"])
         self.assertEqual(hist[0]["state"], "enacted")
+
+
+@unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
+class HolidaySiteLong(unittest.TestCase):
+    """全文を載せない長い法令として、施行前の改正がある日に作った法令ページ。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cfg = b.Config("https://example.org", "/base", "テスト", [LAW])
+        limit, b.FULL_TEXT_LIMIT = b.FULL_TEXT_LIMIT, 0
+        try:
+            b.build(ROOT, cls.out, cfg, dt.date(2019, 6, 1))
+        finally:
+            b.FULL_TEXT_LIMIT = limit
+        with open(os.path.join(cls.out, "laws", LAW, "index.html"), encoding="utf-8") as f:
+            cls.html = f.read()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.out, ignore_errors=True)
+
+    def test_toc_instead_of_text(self):
+        html = self.html
+        self.assertNotIn("<h2>今の条文</h2>", html)
+        order = ["<h2>目次</h2>", 'class="unit-toc"', '<details class="fold"><summary>附則</summary>',
+                 'href="/base/laws/19480720-law-178/v/', "<h2>改正</h2>"]
+        pos = [html.index(t) for t in order]
+        self.assertEqual(pos, sorted(pos))
+
+    def test_future_amendment_first(self):
+        html = self.html
+        notice = html.index("2020年（令和2年）1月1日に施行される改正があります")
+        self.assertLess(notice, html.index("<h2>目次</h2>"))
+        self.assertIn('href="/base/laws/19480720-law-178/amendments/20180620-law-57/"', html[notice:notice + 400])
+        self.assertIn('<span class="chip">施行前</span>', html)
 
 
 if __name__ == "__main__":
