@@ -12,7 +12,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 | 画面 | URL | 中身 |
 |---|---|---|
 | 法令ページ | `/laws/{Record ID}/` | 題名・通称、今の条文の目次、改正の年表、収録を確認した日 |
-| 条ページ | `/laws/{Record ID}/text/{ノードID}/` | 一つの条の本文と、その条の変遷 |
+| 条ページ | `/laws/{Record ID}/text/{ノードID}/` | 一つの条（附則の条・項を含む）の本文と、その条の変遷。附則は`text/supplement/{key}/…`に置く |
 | 改正ページ | `/laws/{Record ID}/amendments/{改正法のRecord ID}/` | 一本の改正で変わった箇所の一言・概要・新旧対照と施行日 |
 | 版ページ | `/laws/{Record ID}/v/{revision_id}/` | ある版の全文と出典。変わらない参照先 |
 | 版の中の条 | `/laws/{Record ID}/v/{revision_id}/text/{ノードID}/` | ある版の条と、「今の条文と同じか」の帯 |

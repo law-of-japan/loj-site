@@ -30,11 +30,14 @@
 {% if cur %}
 <section class="block">
   <h2>目次</h2>
+  {% for name, units in cur.unit_groups() %}
+  {% if name %}<h3 class="toc-group">{{ name }}</h3>{% endif %}
   <ol class="unit-toc">
-    {% for unit in cur.units() %}
+    {% for unit in units %}
     <li><a href="{{ u('laws', law.rid, 'text', unit.id) }}"><span class="ulabel">{{ unit.label }}</span><span class="upre">{{ preview(unit.node) }}</span></a></li>
     {% endfor %}
   </ol>
+  {% endfor %}
   <p class="more"><a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a> · <a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></p>
 </section>
 {% endif %}
