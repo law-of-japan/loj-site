@@ -7,6 +7,7 @@ import difflib
 import os
 import re
 import subprocess
+import unicodedata
 from dataclasses import dataclass, field
 
 import yaml
@@ -382,5 +383,9 @@ def preview(node: Node, limit: int = 48) -> str:
     for n in node.walk():
         if n.kind in ("paragraph", "item") and n.text:
             t = re.sub(r"^[０-９0-9]+　", "", n.text)
-            return t if len(t) <= limit else t[:limit] + "…"
+            end = limit
+            # 異体字セレクタ（IVS等）・結合文字を、前の字から切り離さない
+            while end < len(t) and unicodedata.category(t[end]) in ("Mn", "Me"):
+                end += 1
+            return t if len(t) <= end else t[:end] + "…"
     return ""
