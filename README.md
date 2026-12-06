@@ -18,6 +18,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 | 版の中の条 | `/laws/{Record ID}/v/{revision_id}/text/{ノードID}/` | ある版の条と、「今の条文と同じか」の帯 |
 | 日付で引く | `/laws/{Record ID}/at/?date=YYYY-MM-DD` | その日に施行されていた版へ移る（ページのJavaScript） |
 | 改正法のページ | `/laws/{改正法のRecord ID}/` | この法律が改めた法令の一覧 |
+| サイトの説明 | `/about/` | 正本との関係、今の条文の選び方、字体、版の比べ方の限界、誤りの知らせ方 |
 
 GitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日（日本時間の0時過ぎ）作り直す。版ページ・版の中の条・日付で引くページは`noindex`とし、検索エンジンに載せるページは[docs/policy.md](docs/policy.md#検索エンジン)に書いた。
 
@@ -50,6 +51,7 @@ python -m http.server 8000 --directory dist
 | `loj_site/units.py` | 本文の構造単位（`parse_units`）と、版の間の構造差分（`diff_units`・`diff_document`。条の移動の疑いの検出を含む）。今のサイトからは呼ばない |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`。本則と附則を組ごとに比べる）、概要（`summary`）、変更が小さいときの一言（`headline`） |
 | `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |
+| `.github/ISSUE_TEMPLATE/report.yml` | 全ページの下部の「誤りを知らせる」から開くフォーム |
 
 ## テスト
 

@@ -1,0 +1,31 @@
+# 閲覧サイトの下部の「誤りを知らせる」から開くフォーム（docs/policy.md「誤りの知らせ先」）。
+# サイトは、見ていたページのURLを`page`に入れて開く。フィールドのidを変えるときは、base.htmlのリンクも直す。
+name: 誤りを知らせる
+description: 閲覧サイトの本文・要約・表示の誤りを知らせる
+title: "[誤り] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        閲覧サイトで見つけた誤りを知らせてください。法令の本文の誤り、要約の誤り、表示の誤りのどれでもかまいません。どのリポジトリで直すかは、受け取った側で振り分けます。
+  - type: input
+    id: page
+    attributes:
+      label: ページ
+      description: 誤りのあったページのURL
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 誤りの内容
+      description: どこが、どう違っているか
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: 確かめた資料
+      description: 官報・法令集等、正しいと考える根拠があれば
+    validations:
+      required: false
