@@ -148,7 +148,7 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     # 日付で引く（引ける版がないときは作らない）
     if law.revs:
         site.page("at.html", base + ["at"], False, **ctx,
-                  table=[[r.date, r.id, r.label] for r in law.revs])
+                  table=[[r.date, r.id, r.name] for r in law.revs])
 
 
 def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, dict]):

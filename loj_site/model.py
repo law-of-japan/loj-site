@@ -62,6 +62,7 @@ class Rev:
     reason: dict | None = None
     summary: str = ""
     changes: list[dict] = field(default_factory=list)
+    name: str = ""                     # 版の名前（docs/policy.md「版の名前」。`revision_name`）
 
     @property
     def id(self) -> str:
@@ -141,10 +142,7 @@ class Law:
     @property
     def number(self) -> str:
         """法令番号。登録台帳の`label`（今の字体）の末尾の括弧書き。ないときは履歴の`record.label`。"""
-        m = re.search(r"（([^（）]*)）$", self.record.get("label") or "")
-        if m:
-            return m.group(1)
-        return self.history.get("record", {}).get("label", "")
+        return number_of(self.record.get("label") or "") or self.history.get("record", {}).get("label", "")
 
     def rev(self, rev_id: str) -> Rev | None:
         return next((r for r in self.revs if r.id == rev_id), None)
@@ -229,6 +227,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         basis = data.get("basis") or []
         if basis:
             rev.relation = relations.get(basis[0].get("relation"))
+        rev.name = revision_name(rev, registry)
         if revs:
             rev.prev, revs[-1].next = revs[-1], rev
         revs.append(rev)
@@ -283,6 +282,31 @@ def rev_changes(base: Rev, rev: Rev) -> list[dict]:
             head, note = doc.title, ""
         out += ch.changes(base.texts.get(scope, ""), rev.texts.get(scope, ""), head=head, note=note)
     return out
+
+
+def number_of(label: str) -> str:
+    """登録台帳の`label`の末尾の括弧書き（法令番号）。ないときは空。"""
+    m = re.search(r"（([^（）]*)）$", label or "")
+    return m.group(1) if m else ""
+
+
+# 漢数字の法令番号（例: 平成二十九年法律第六十三号）。版の名前に使ってよい形かを確かめる
+LAW_NUMBER = re.compile(r"(明治|大正|昭和|平成|令和)(元|[一二三四五六七八九十百]+)年[^（）\s第]+第[〇一二三四五六七八九十百千]+号")
+
+
+def revision_name(rev: Rev, registry: dict[str, dict]) -> str:
+    """版の名前（docs/policy.md「版の名前」）。
+
+    一つの改正法による版は「{改正法の法令番号}による改正後」とする。法令番号は登録台帳の`label`の括弧書き、
+    ないときは関係の`from.label`。どちらも漢数字の法令番号の形（`LAW_NUMBER`）のときだけ使う。
+    それ以外の版（制定、複数の改正法による版、法令番号の取れない版）は履歴の`label`のまま。
+    """
+    if rev.relation and len(rev.data.get("basis") or []) == 1:
+        frm = rev.relation.get("from", {})
+        for number in (number_of((registry.get(frm.get("id")) or {}).get("label", "")), frm.get("label", "")):
+            if LAW_NUMBER.fullmatch(number or ""):
+                return f"{number}による改正後"
+    return rev.label
 
 
 def amending_label(relation: dict | None, registry: dict[str, dict]) -> str:
