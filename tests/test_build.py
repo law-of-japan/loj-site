@@ -101,7 +101,7 @@ class HolidaySite(unittest.TestCase):
         html = self.read("laws", LAW, "index.html")
         main = html[html.index("<h1>"):]
         order = ["今の条文</span> 2020年（令和2年）1月1日施行の版", "<h2>今の条文</h2>", "自由と平和を求めて",
-                 '<details class="fold"><summary>附則</summary>', "<h2>改正</h2>",
+                 '<details class="fold"><summary>附則</summary>', "<h2>改正の年表</h2>",
                  '<details class="fold"><summary>それより前の9件</summary>', "<h2>この法令について</h2>",
                  "収録を確認した日"]
         pos = [main.index(t) for t in order]
@@ -142,7 +142,7 @@ class HolidaySiteLong(unittest.TestCase):
         html = self.html
         self.assertNotIn("<h2>今の条文</h2>", html)
         order = ["<h2>目次</h2>", 'class="unit-toc"', '<details class="fold"><summary>附則</summary>',
-                 'href="/base/laws/19480720-law-178/v/', "<h2>改正</h2>"]
+                 'href="/base/laws/19480720-law-178/v/', "<h2>改正の年表</h2>"]
         pos = [html.index(t) for t in order]
         self.assertEqual(pos, sorted(pos))
 
