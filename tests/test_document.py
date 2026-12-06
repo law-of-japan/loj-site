@@ -137,7 +137,7 @@ class ParseTest(unittest.TestCase):
                              {"path": "s1.md", "parent": "supplement/original"},
                              {"path": "s2.md", "parent": "supplement/original"}]}
         docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP_ARTICLES_REST})
-        rev = model.Rev({}, law, docs, "")
+        rev = model.Rev({}, law, docs, {})
         groups = [(name, [u.label for u in units]) for name, units in rev.unit_groups()]
         self.assertEqual(groups, [
             ("", ["第一條", "第二条の二", "第六十六条から第六十八条まで"]),

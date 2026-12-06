@@ -19,7 +19,9 @@
   {% elif rev.headline.by == "machine" %}
   <p class="by-note"><span class="by machine">本文の比較から自動で作成</span></p>
   {% endif %}
+  {% if rev.summary %}
   <p class="summary">変わった箇所: {{ rev.summary }}</p>
+  {% endif %}
 </section>
 
 {% if rev.reason %}
