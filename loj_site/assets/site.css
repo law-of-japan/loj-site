@@ -11,6 +11,9 @@
   --border: var(--color-neutral-solid-gray-600);      /* boundaries of controls: 3:1 or more */
   --accent: var(--color-key-900);
   --accent-soft: var(--color-key-50);
+  --button: var(--color-key-900);
+  --button-hover: var(--color-key-1000); --button-hover-bg: var(--color-key-200);
+  --button-active: var(--color-key-1200); --button-active-bg: var(--color-key-300);
   --link: var(--color-primitive-blue-1000);
   --link-hover: var(--color-primitive-blue-900);
   --link-visited: var(--color-primitive-magenta-900);
@@ -34,9 +37,11 @@
   --sans: "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "YuGothic", "Meiryo", sans-serif;
   --mono: "Noto Sans Mono", "BIZ UDGothic", "Consolas", "Noto Sans Mono CJK JP", monospace;
 }
-/* screen only: a printout (the PDF, or printing from a dark browser) always uses the light scheme */
+/* The scheme comes from the system's preference unless the reader picks one on the page (a data-theme
+   attribute on <html>, written by the 表示の配色の切替ボタン; theme.js, as in loj-spec-site). Both are for
+   screens only: a printout (the PDF, or printing from a dark browser) always uses the light scheme. */
 @media screen and (prefers-color-scheme: dark) {
-  :root {
+  html:not([data-theme="light"]) {
     --bg: var(--color-neutral-solid-gray-900);
     --paper: var(--color-neutral-solid-gray-800);
     --ink: var(--color-neutral-solid-gray-50);
@@ -45,6 +50,42 @@
     --border: var(--color-neutral-solid-gray-420);
     --accent: var(--color-primitive-blue-300);
     --accent-soft: var(--color-primitive-blue-1200);
+    --button: var(--color-primitive-blue-300);
+    --button-hover: var(--color-primitive-blue-200); --button-hover-bg: var(--color-primitive-blue-1100);
+    --button-active: var(--color-primitive-blue-100); --button-active-bg: var(--color-primitive-blue-1000);
+    --link: var(--color-primitive-blue-300);
+    --link-hover: var(--color-primitive-blue-200);
+    --link-visited: var(--color-primitive-magenta-300);
+    --link-active: var(--color-primitive-orange-300);
+    --code-bg: var(--color-neutral-solid-gray-900);
+    --mark: var(--color-primitive-yellow-1100);
+    --ok: var(--color-primitive-green-300); --ok-bg: var(--color-primitive-green-1200);
+    --ng: var(--color-primitive-red-300); --ng-bg: var(--color-primitive-red-1200);
+    --warn: var(--color-primitive-yellow-300); --warn-bg: var(--color-primitive-yellow-1200);
+    --ink-strong: var(--color-neutral-white);
+    --surface: var(--color-neutral-solid-gray-700);
+    --table-rule: var(--color-neutral-solid-gray-600);
+    --hover-bg: var(--color-neutral-solid-gray-900);
+    --current-bg: var(--color-primitive-blue-1100); --current-ink: var(--color-primitive-blue-200);
+    --info-bg: var(--color-primitive-light-blue-1200); --info-border: var(--color-primitive-light-blue-400);
+    --scrim: var(--color-neutral-opacity-gray-700);
+    color-scheme: dark;
+  }
+}
+/* an explicit choice of the dark scheme, for screens only (test_contrast.py keeps both blocks equal) */
+@media screen {
+  html[data-theme="dark"] {
+    --bg: var(--color-neutral-solid-gray-900);
+    --paper: var(--color-neutral-solid-gray-800);
+    --ink: var(--color-neutral-solid-gray-50);
+    --muted: var(--color-neutral-solid-gray-300);
+    --rule: var(--color-neutral-solid-gray-700);
+    --border: var(--color-neutral-solid-gray-420);
+    --accent: var(--color-primitive-blue-300);
+    --accent-soft: var(--color-primitive-blue-1200);
+    --button: var(--color-primitive-blue-300);
+    --button-hover: var(--color-primitive-blue-200); --button-hover-bg: var(--color-primitive-blue-1100);
+    --button-active: var(--color-primitive-blue-100); --button-active-bg: var(--color-primitive-blue-1000);
     --link: var(--color-primitive-blue-300);
     --link-hover: var(--color-primitive-blue-200);
     --link-visited: var(--color-primitive-magenta-300);
@@ -106,7 +147,50 @@ code { font-family: var(--mono); font-size: 0.88em; letter-spacing: 0; overflow-
 a.brand:any-link { font-weight: 700; color: var(--ink); white-space: nowrap; text-decoration: none; }
 .beta {  /* DADS chip label, outlined */
   font-size: var(--font-size-14); line-height: 1; padding: calc(4 / 16 * 1rem) calc(8 / 16 * 1rem);
-  border: 1px solid var(--border); border-radius: var(--border-radius-8); color: var(--muted);
+  border: 1px solid var(--border); border-radius: var(--border-radius-8); color: var(--muted); white-space: nowrap;
+}
+
+/* DADS button (ボタン): the 配色の切替. Only the type and the size used here are written:
+   outline (a border and a ground, the text in the key color) and sm. As in loj-spec-site. */
+.button {
+  display: flex; align-items: center; justify-content: center; column-gap: calc(4 / 16 * 1rem); flex: none;
+  width: fit-content; max-width: 100%; margin: 0;
+  font-family: inherit; font-weight: 700; font-size: var(--font-size-16); line-height: 1; letter-spacing: 0.02em;
+  text-decoration: none; text-underline-offset: calc(3 / 16 * 1rem); cursor: pointer; touch-action: manipulation;
+}
+.button[data-type="outline"] { border: 1px solid currentcolor; background: var(--paper); color: var(--button); }
+@media (hover: hover) {
+  .button[data-type="outline"]:hover {
+    background: var(--button-hover-bg); color: var(--button-hover);
+    text-decoration: underline; text-decoration-thickness: calc(1 / 16 * 1rem);
+  }
+}
+.button[data-type="outline"]:active { background: var(--button-active-bg); color: var(--button-active); text-decoration: underline; }
+.button[data-size="sm"] {
+  position: relative; min-width: calc(80 / 16 * 1rem); min-height: calc(36 / 16 * 1rem);
+  border-radius: var(--border-radius-6); padding: calc(2 / 16 * 1rem) calc(12 / 16 * 1rem);
+}
+.button[data-size="sm"]::after {  /* the target is 44px tall, though the button looks 36px */
+  content: ""; position: absolute; inset: 0; margin: auto; height: calc(44 / 16 * 1rem);
+}
+
+/* the 配色の切替 button, shown only when the page's script runs (the scheme itself is pure CSS) */
+.theme { margin-left: auto; }
+html:not([data-js]) .theme { display: none; }
+.ticon {  /* the button's icon (DADS button with an icon): decorative, its label is the text */
+  flex-shrink: 0; width: 1.25rem; height: 1.25rem; background: currentcolor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+.ticon-moon { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 3.3a9 9 0 0 0-11.8 12.9A9 9 0 1 0 17 3.3Z'/%3E%3C/svg%3E"); }
+.ticon-sun { display: none; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6a9.4 9.4 0 0 1 0 18.8 9.4 9.4 0 0 1 0-18.8ZM12 .8v2.4M12 20.8v2.4M4.3 3.4 5.9 5M18.1 3.4 16.5 5M2.2 12h2.4M19.4 12h2.4M4.3 20.6 5.9 19M18.1 20.6 16.5 19' fill-rule='evenodd'/%3E%3C/svg%3E"); }
+/* the icon follows the applied scheme; it does not wait for JavaScript */
+@media screen and (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme .ticon-moon { display: none; }
+  html:not([data-theme="light"]) .theme .ticon-sun { display: block; }
+}
+@media screen {
+  html[data-theme="dark"] .theme .ticon-moon { display: none; }
+  html[data-theme="dark"] .theme .ticon-sun { display: block; }
 }
 
 main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
@@ -263,6 +347,10 @@ ul.plain { padding-left: 1.25em; }
 
 @media (max-width: 640px) {
   main { padding: 1em 0.9em 4em; }
+  .topbar { gap: 0.6em; padding: 0 0.75em; }
+  /* a narrow screen keeps the icon only; the button keeps its label in aria-label */
+  .topbar .theme-text { display: none; }
+  .topbar .theme { min-width: calc(44 / 16 * 1rem); padding-inline: calc(8 / 16 * 1rem); }
   .page-head h1 { font-size: var(--font-size-28); }
   .law-text { padding: 1em 1.1em; font-size: var(--font-size-16); }
   .facts > div { grid-template-columns: 1fr; gap: 0.1em; }
@@ -278,6 +366,6 @@ ul.plain { padding-left: 1.25em; }
   .law-table td:nth-child(2) { display: inline; margin-left: 0.75em; }
 }
 @media print {
-  .topbar, .share, .pager, .skip { display: none; }
+  .topbar, .share, .pager, .skip, .theme { display: none; }
   .law-text { border: 0; padding: 0; }
 }

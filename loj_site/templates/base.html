@@ -11,6 +11,7 @@
 <link rel="canonical" href="{{ canonical }}">
 {% endif %}
 {% block meta %}{% endblock %}
+<script>{{ theme_js|safe }}</script>
 <link rel="stylesheet" href="{{ u('assets') }}site.css">
 </head>
 <body>
@@ -18,7 +19,9 @@
 <header class="topbar">
   <a class="brand" href="{{ u() }}">{{ cfg.site_name }}</a>
   <span class="beta">試作</span>
+  <button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button" aria-label="テーマ：表示の配色を切り替える"><span class="ticon ticon-moon" aria-hidden="true"></span><span class="ticon ticon-sun" aria-hidden="true"></span><span class="theme-text">テーマ</span></button>
 </header>
+<script>window.lojTheme.connectAll();</script>
 <main id="main" tabindex="-1">
 {% block crumbs %}{% endblock %}
 {% block main %}{% endblock %}
