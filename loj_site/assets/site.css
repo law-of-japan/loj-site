@@ -22,7 +22,7 @@
   --mark: var(--color-primitive-yellow-200);
   --ok: var(--color-primitive-green-900); --ok-bg: var(--color-primitive-green-50);
   --ng: var(--color-primitive-red-1000); --ng-bg: var(--color-primitive-red-50);
-  --warn: var(--color-primitive-yellow-1100); --warn-bg: var(--color-primitive-yellow-50);
+  --warn: var(--color-primitive-yellow-1100);
   --ink-strong: var(--color-neutral-solid-gray-900);   /* headers of tables, hovered input borders */
   --surface: var(--color-neutral-solid-gray-100);      /* header cells of tables */
   --table-rule: var(--color-neutral-solid-gray-420);
@@ -61,7 +61,7 @@
     --mark: var(--color-primitive-yellow-1100);
     --ok: var(--color-primitive-green-300); --ok-bg: var(--color-primitive-green-1200);
     --ng: var(--color-primitive-red-300); --ng-bg: var(--color-primitive-red-1200);
-    --warn: var(--color-primitive-yellow-300); --warn-bg: var(--color-primitive-yellow-1200);
+    --warn: var(--color-primitive-yellow-300);
     --ink-strong: var(--color-neutral-white);
     --surface: var(--color-neutral-solid-gray-700);
     --table-rule: var(--color-neutral-solid-gray-600);
@@ -94,7 +94,7 @@
     --mark: var(--color-primitive-yellow-1100);
     --ok: var(--color-primitive-green-300); --ok-bg: var(--color-primitive-green-1200);
     --ng: var(--color-primitive-red-300); --ng-bg: var(--color-primitive-red-1200);
-    --warn: var(--color-primitive-yellow-300); --warn-bg: var(--color-primitive-yellow-1200);
+    --warn: var(--color-primitive-yellow-300);
     --ink-strong: var(--color-neutral-white);
     --surface: var(--color-neutral-solid-gray-700);
     --table-rule: var(--color-neutral-solid-gray-600);
@@ -235,11 +235,9 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 
 /* LoJ's own words, set apart from the law's text */
 .by {
-  display: inline-block; font-size: var(--font-size-14); line-height: 1; white-space: nowrap; font-weight: 700;
-  padding: calc(3 / 16 * 1rem) calc(7 / 16 * 1rem); border: 1px solid; border-radius: var(--border-radius-8); margin: 0 0.5em 0 0.25em;
+  display: inline-block; font-size: var(--font-size-14); line-height: 1; white-space: nowrap; color: var(--muted);
+  padding: calc(3 / 16 * 1rem) calc(7 / 16 * 1rem); border: 1px solid var(--border); border-radius: var(--border-radius-8); margin: 0 0.5em 0 0.25em;
 }
-.by.notes { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-.by.machine { color: var(--muted); border-color: var(--border); font-weight: 400; }
 .headline { }
 .headline-big { font-size: var(--font-size-20); line-height: var(--line-height-160); margin: 0.25em 0; }
 .by-note { font-size: 0.9375rem; color: var(--muted); }
