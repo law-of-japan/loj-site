@@ -33,7 +33,7 @@ class Config:
     base_path: str
     site_name: str
     laws: list[str]
-    report_url: str = REPORT_URL    # 誤りを知らせるフォーム。サイトは`&page=`に見ていたページのURLを付ける
+    report_url: str = REPORT_URL    # 誤りを知らせるフォーム。`?`を含むこと（サイトは`&page=`で見ていたページのURLを付ける）
 
     def url(self, *parts: str) -> str:
         """サイト内のパス。末尾に`/`を付ける（ディレクトリのページ）。"""
@@ -48,7 +48,7 @@ def load_config(path: str, base_path: str | None) -> Config:
     with open(path, encoding="utf-8") as f:
         c = json.load(f)
     bp = c.get("basePath", "") if base_path is None else base_path
-    return Config(c["origin"].rstrip("/"), bp.rstrip("/"), c["siteName"], c["laws"], c.get("reportUrl", REPORT_URL))
+    return Config(c["origin"].rstrip("/"), bp.rstrip("/"), c["siteName"], c["laws"])
 
 
 def load_registry(root: str) -> dict[str, dict]:
