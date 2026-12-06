@@ -152,4 +152,13 @@
 
 ## 検討中の論点
 
-今はない。決まっていない論点ができたら、issueにして、issueと論点の表をここに置く。
+決まっていない論点を、issueと並べる。決まったら方針の節へ移し、表から消す。
+
+| issue | 論点 |
+|---|---|
+| [#18](https://github.com/law-of-japan/loj-site/issues/18) | 正式版で公開するドメインとURL。サイトマップを検索エンジンにどう知らせるか |
+| [#19](https://github.com/law-of-japan/loj-site/issues/19) | 検索やSNSで出る説明（meta description・OGP）に何を出すか。要約や一言を使うか |
+| [#20](https://github.com/law-of-japan/loj-site/issues/20) | 毎日の作り直しが止まらないようにする方法と、止まったときに気付く方法 |
+| [#21](https://github.com/law-of-japan/loj-site/issues/21) | 字体の照合が未確認の版で、「字体は原文のままです」の一行をどう言うか |
+| [#22](https://github.com/law-of-japan/loj-site/issues/22) | 誤りの知らせ先と、サイトの説明のページを作るか |
+| [#25](https://github.com/law-of-japan/loj-site/issues/25) | 版の名前を正本の`label`のまま出すか、サイトが作るか。法令番号の数字をどちらに揃えるか |
