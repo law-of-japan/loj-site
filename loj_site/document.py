@@ -95,6 +95,15 @@ class Document:
     def is_supplement(self) -> bool:
         return self.scope.startswith("supplement/")
 
+    @property
+    def group_name(self) -> str:
+        """目次と全文で、scopeの組に付ける名前。本則は空文字列とし、附則は見出しのラベルとする。"""
+        if self.scope == "main":
+            return ""
+        if self.is_supplement:
+            return (self.label or "附則") + (f"（{self.note}）" if self.note else "")
+        return self.title
+
     def walk(self):
         for c in self.children:
             yield from c.walk()

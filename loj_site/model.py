@@ -81,26 +81,23 @@ class Rev:
     def units(self) -> list[Unit]:
         return [Unit(n, d) for d in self.docs for n in d.units()]
 
-    def unit_groups(self) -> list[tuple[str, list[Unit]]]:
-        """目次のために、ページを作る単位をscope（本則・附則・附属資料）ごとに分ける。
+    def doc_groups(self) -> list[tuple[str, list[Document]]]:
+        """版の文書をscope（本則・附則・附属資料）ごとに分ける。分割したファイルは、同じscopeの一つの組にまとめる。
 
-        本則の名前は空文字列とし、附則は見出しのラベル（二つ以上あれば区別の名前を添える）とする。
-        分割したファイルは、同じscopeの一つの組にまとめる。
+        組の名前は`Document.group_name`による（本則は空文字列）。
         """
-        groups: list[tuple[str, list[Unit]]] = []
-        seen: dict[str, list[Unit]] = {}
+        groups: list[tuple[str, list[Document]]] = []
+        seen: dict[str, list[Document]] = {}
         for d in self.docs:
-            units = [Unit(n, d) for n in d.units()]
             if d.scope not in seen:
-                if d.scope == "main":
-                    name = ""
-                elif d.is_supplement:
-                    name = (d.label or "附則") + (f"（{d.note}）" if d.note else "")
-                else:
-                    name = d.title
                 seen[d.scope] = []
-                groups.append((name, seen[d.scope]))
-            seen[d.scope].extend(units)
+                groups.append((d.group_name, seen[d.scope]))
+            seen[d.scope].append(d)
+        return groups
+
+    def unit_groups(self) -> list[tuple[str, list[Unit]]]:
+        """目次のために、ページを作る単位を`doc_groups`の組ごとに分ける。単位のない組は除く。"""
+        groups = [(name, [Unit(n, d) for d in docs for n in d.units()]) for name, docs in self.doc_groups()]
         return [(name, units) for name, units in groups if units]
 
     def unit(self, uid: str) -> Unit | None:
