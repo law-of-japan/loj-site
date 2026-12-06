@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}{{ rev.title }}（{{ jp(rev.date) }}施行の版）{% endblock %}
+{% block title %}{{ law.title }}（{{ jp(rev.date) }}施行の版）{% endblock %}
 {% block crumbs %}
 <nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › {{ jp(rev.date) }}施行の版</nav>
 {% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">版（全文）</p>
-  <h1>{{ rev.title }}</h1>
+  <h1>{{ law.title }}</h1>
   <p class="sub">{{ law.number }} · {{ jp(rev.date) }}施行の版（{{ rev.label }}）</p>
 </header>
 

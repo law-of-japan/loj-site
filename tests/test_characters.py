@@ -103,3 +103,14 @@ class CharactersKept(unittest.TestCase):
         for parts in (("laws", LAW, "index.html"), ("laws", LAW, "v", self.current, "index.html")):
             with self.subTest("/".join(parts)):
                 self.assertIn(NOTE, self.read(*parts))
+
+    def test_titles_use_registry_label(self):
+        law = self.laws[0]
+        self.assertNotEqual(law.title, law.original_title)    # 「国民」と「國民」
+        html = self.read("laws", LAW, "v", self.current, "index.html")
+        self.assertIn(f"<title>{law.title}（", html)
+        self.assertIn(f"<h1>{law.title}</h1>", html)
+        self.assertIn(f'<h2 class="law-title">{law.original_title}</h2>', html)
+        law_page = self.read("laws", LAW, "index.html")
+        self.assertIn(f"<h1>{law.title}</h1>", law_page)
+        self.assertIn(f"<dd>{law.original_title}</dd>", law_page)
