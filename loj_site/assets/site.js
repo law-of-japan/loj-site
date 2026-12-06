@@ -25,7 +25,8 @@
     });
   }
 
-  // 日付で引く: その日に施行されていた版（施行日がその日以前で最後の版）へ移る
+  // 日付で引く: その日に施行されていた版（施行日がその日以前で最後の版）へ移る。
+  // 文に出す日付は、ほかのページと同じ形（西暦に和暦を添える）のものを生成のときに埋め込む（data-first）
   const form = document.querySelector("[data-at]");
   if (form) {
     const table = JSON.parse(document.getElementById("at-table").textContent);
@@ -35,7 +36,7 @@
       let found = null;
       for (const [d, id] of table) if (d <= date) found = id;
       if (!found) {
-        msg.textContent = "この日には、まだ法令が施行されていません（最初の版は" + table[0][0] + "施行）。";
+        msg.textContent = "この日には、まだ法令が施行されていません（最初の版は" + form.dataset.first + "施行）。";
         return false;
       }
       const to = form.dataset.base + found + "/";

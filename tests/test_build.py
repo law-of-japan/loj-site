@@ -109,6 +109,11 @@ class HolidaySite(unittest.TestCase):
         html = self.read("laws", LAW, "text", "main", "article", "2", "index.html")
         self.assertIn("番号で対応させて並べたもので、条の移動があったかどうかは判断していません。", html)
 
+    def test_at_page_first_date(self):
+        """日付で引くページは、最初の版の日付をほかのページと同じ形でJavaScriptに渡す（#24）。"""
+        html = self.read("laws", LAW, "at", "index.html")
+        self.assertIn('data-first="1948年（昭和23年）7月20日"', html)
+
     def test_footer(self):
         """全ページの下部に、正本でない旨と、今の条文を選んだ日を一文ずつ出す（docs/policy.md「サイトの文言」）。"""
         for page in self.pages():
