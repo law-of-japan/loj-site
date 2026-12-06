@@ -5,6 +5,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 - 正本（各法令リポジトリと[登録台帳](https://github.com/law-of-japan/loj-registry)）と、編集の層（[loj-notes](https://github.com/law-of-japan/loj-notes)）を読んで、静的なHTMLを作る。
 - 本サイトは正本ではない。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）である。
 - 状態: 試作。祝日法（`19480720-law-178`）だけを載せる。
+- 閲覧サイト独自の方針（見せ方と作り方の判断）と、検討中の論点は[docs/policy.md](docs/policy.md)にある。
 
 ## 作るもの
 
@@ -48,6 +49,7 @@ python -m http.server 8000 --directory dist
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
 | `loj_site/units.py` | 本文の構造単位（`parse_units`）と、版の間の構造差分（`diff_units`・`diff_document`。条の移動の疑いの検出を含む） |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`）、概要（`summary`）、変更が小さいときの一言（`headline`） |
+| `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |
 
 ## テスト
 
