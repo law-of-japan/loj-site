@@ -13,7 +13,10 @@ import shutil
 import tempfile
 import unittest
 
+from unittest import mock
+
 from loj_site import build as b
+from loj_site import dates, model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("LOJ_ROOT", os.path.join(HERE, "..", ".."))
@@ -192,6 +195,16 @@ class HolidaySite(unittest.TestCase):
         machine = self.meta(self.read("laws", LAW, "amendments", "20140530-law-43", "index.html"), "description")
         self.assertNotIn("山の日", machine)
 
+    def test_description_of_fixed_unit(self):
+        """版の中の条の説明は、施行日を書き出しの前に付ける。"""
+        html = self.read("laws", LAW, "v", "y910yene", "text", "main", "article", "2", "index.html")
+        rev = next(r for r in self.laws[0].revs if r.id == "y910yene")
+        self.assertTrue(self.meta(html, "description").startswith(f"{dates.jp(rev.date)}施行の版。「"))
+
+    def test_description_of_law(self):
+        desc = self.meta(self.read("laws", LAW, "index.html"), "description")
+        self.assertEqual(desc, "国民の祝日に関する法律（昭和二十三年法律第百七十八号）の今の条文と、改正の移り変わりです。")
+
     def test_amendment_page(self):
         html = self.read("laws", LAW, "amendments", "20140530-law-43", "index.html")
         self.assertIn("第二條の表に「山の日」（八月十一日）を加える。", html)
@@ -266,6 +279,27 @@ class HolidaySiteLong(unittest.TestCase):
         self.assertLess(current, fold)
 
 
+@unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
+class LawDescriptionWithoutCurrent(unittest.TestCase):
+    """今の条文を確かめていない法令・今の版がない法令の説明に、「今の条文」と言わない。"""
+
+    def build(self, today: dt.date) -> str:
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        self.addCleanup(shutil.rmtree, out, True)
+        b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [LAW]), today)
+        with open(os.path.join(out, "laws", LAW, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        return re.search(r'<meta name="description" content="([^"]*)">', html).group(1)
+
+    def test_not_confirmed(self):
+        with mock.patch.object(model.Law, "confirmed", new_callable=mock.PropertyMock, return_value=False):
+            desc = self.build(dt.date(2026, 12, 6))
+        self.assertEqual(desc, "国民の祝日に関する法律（昭和二十三年法律第百七十八号）と、収録している改正の移り変わりです。")
+
+    def test_no_current_revision(self):
+        self.assertNotIn("今の条文", self.build(dt.date(1948, 1, 1)))
+
+
 class UndatedLawSite(unittest.TestCase):
     """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。"""
 
@@ -313,6 +347,7 @@ coverage:
 
     def test_no_revision_notice(self):
         self.assertIn("条文をまだ載せていない", self.html)
+        self.assertIn('<meta name="description" content="民法（明治二十九年法律第八十九号）。条文はまだ載せていません。">', self.html)
         self.assertNotIn("今の条文まで揃っていない", self.html)
         self.assertNotIn("<h2>改正の年表</h2>", self.html)
         self.assertNotIn("原文の題名", self.html)

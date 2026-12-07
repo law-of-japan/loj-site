@@ -18,7 +18,7 @@
 </li>
 {% endmacro %}
 {% block title %}{{ law.title }}（{{ law.number }}）{% endblock %}
-{% block description %}{% if law.revs %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。条文はまだ載せていません。{% endif %}{% endblock %}
+{% block description %}{% if cur and law.confirmed %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。条文はまだ載せていません。{% endif %}{% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">法令</p>

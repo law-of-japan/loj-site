@@ -2,7 +2,7 @@
 {% import "macros.html" as m %}
 {% set here_link = link_rev(rev) if fixed else link_cur %}
 {% block title %}{{ unit.label }} {{ law.title }}{% if fixed %}（{{ jp(rev.date) }}施行の版）{% endif %}{% endblock %}
-{% block description %}{{ excerpt(unit.node) or unit.label ~ '（' ~ law.title ~ '）の条文です。' }}{% endblock %}
+{% block description %}{% if fixed %}{{ jp(rev.date) }}施行の版。{% endif %}{{ excerpt(unit.node) or unit.label ~ '（' ~ law.title ~ '）の条文です。' }}{% endblock %}
 {% block crumbs %}
 <nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a>{% if fixed %} › <a href="{{ u('laws', law.rid, 'v', rev.id) }}">{{ jp(rev.date) }}施行の版</a>{% endif %} › {{ unit.label }}</nav>
 {% endblock %}
