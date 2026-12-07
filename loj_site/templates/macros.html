@@ -11,7 +11,7 @@
 </section>
 {% elif n.kind == "heading" %}
 {% set h = hn(n, top, from_depth) %}
-{% if n.is_division %}<h{{ h }} class="division rank-{{ n.rank }}" id="{{ n.id }}">{{ n.title }}</h{{ h }}>{% else %}<h{{ h }} class="doc-head">{{ n.title }}</h{{ h }}>{% endif %}
+{% if n.is_division %}<h{{ h }} class="division rank-{{ n.rank }}" id="{{ n.id }}">{{ n.title }}</h{{ h }}>{% else %}<h{{ h }} class="{{ 'doc-head' if n.level == 1 else 'law-heading' }}">{{ n.title }}</h{{ h }}>{% endif %}
 {% elif n.kind == "paragraph" %}
 <div class="para" id="{{ n.id }}">
   {% if link and "/article/" not in n.id %}<a class="unit-link" href="{{ link(n.id) }}" aria-label="この項のページ">¶</a>{% endif %}

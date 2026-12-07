@@ -221,6 +221,8 @@ def parse(md: str, scope: str, title: str, open_headings: list[Node] | None = No
                 parent = headings[-1].id if headings and headings[-1].is_division else scope
                 node.id = f"{parent}/{word}/{node.number}"
             else:
+                # 分類でも条でもない見出し: 附則の見出し（HEAD-03）と附属資料の見出し。本則では、形の合わない見出し
+                # （空白のない「第一章総則」、名称のない「第一章」等）は未認識の見出しで、検査（HEAD-01）を通らない
                 headings = []
             node.depth = len(headings)
             headings.append(node)
