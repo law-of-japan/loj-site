@@ -217,3 +217,4 @@
 | [#28](https://github.com/law-of-japan/loj-site/issues/28) | 施行日の確定しない版しかない法令（民法の制定時の版等）の本文を見せるか |
 | [#29](https://github.com/law-of-japan/loj-site/issues/29) | 長い法令で、編・章・節を目次・全文の見出し・条ページの位置にどう使うか |
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
+| [#39](https://github.com/law-of-japan/loj-site/issues/39) | 収録が今まで届いていない法令（民法等）で、収録した最後の版を「今の条文」と言うか |
