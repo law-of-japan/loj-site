@@ -52,6 +52,12 @@ class ExcerptKeepsSelectors(unittest.TestCase):
     def test_more_after_table(self):
         self.assertEqual(model.excerpt(self.article("あ。", table=True)), "あ。…")
 
+    def test_stop_at_table_between_paragraphs(self):
+        """項と項の間に表があれば、表の前で切る（後の項を続けない）。"""
+        node = self.article("あ。", "２　う。")
+        node.children[0].children.append(Node("table", "t", children=[Node("row", "r", children=[Node("cell", "c", text="い")])]))
+        self.assertEqual(model.excerpt(node), "あ。…")
+
 
 class PreviewKeepsSelectors(unittest.TestCase):
     def preview(self, text: str) -> str:

@@ -453,11 +453,18 @@ def preview(node: Node, limit: int = 48) -> str:
 
 def excerpt(node: Node, limit: int = 100) -> str:
     """ページの説明（meta description・OGP）に使う本文の書き出し。項・号の文を順に空白でつなぎ、
-    `limit`字で切る。項・号の外の文（表等）があって書き出しに入らないときも「…」を付ける。"""
-    texts = _texts(node)
+    `limit`字で切る。項・号の外の文（表等）に当たったら、途中が抜けて前後が続いて見えないよう、そこで切って
+    「…」を付ける。"""
+    texts: list[str] = []
+    more = False
+    for n in node.walk():
+        if n is node or n.kind in ("article", "paragraph", "item"):
+            if n is not node and n.text:
+                texts.append(n.text)
+        elif n.text or n.children:
+            more = True
+            break
     if not texts:
         return ""
     texts[0] = re.sub(r"^[０-９0-9]+　", "", texts[0])
-    rest = any(n.kind not in ("article", "paragraph", "item") and (n.text or n.children)
-               for n in node.walk() if n is not node)
-    return _cut(" ".join(texts), limit, more=rest)
+    return _cut(" ".join(texts), limit, more=more)
