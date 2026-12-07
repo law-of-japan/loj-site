@@ -151,6 +151,47 @@ class HolidaySite(unittest.TestCase):
         self.assertIn("https://example.org/base/about/", self.read("sitemap.xml"))
         self.assertIn("本文の字体（「國」「條」等）は原文のままです。", html)
 
+    def meta(self, html: str, key: str) -> str | None:
+        m = re.search(rf'<meta (?:name|property)="{key}" content="([^"]*)">', html)
+        return m.group(1) if m else None
+
+    def test_description(self):
+        """全ページ（404を除く）に説明とOGPを出す（docs/policy.md「検索やSNSで出る説明」）。"""
+        for page in self.pages():
+            if page.endswith("404.html"):
+                continue
+            with open(page, encoding="utf-8") as f:
+                html = f.read()
+            with self.subTest(page=page):
+                desc = self.meta(html, "description")
+                self.assertTrue(desc)
+                self.assertEqual(self.meta(html, "og:description"), desc)
+                self.assertTrue(self.meta(html, "og:title"))
+                canonical = re.search(r'<link rel="canonical" href="([^"]*)">', html).group(1)
+                self.assertEqual(self.meta(html, "og:url"), canonical)
+                self.assertEqual(self.meta(html, "twitter:card"), "summary")
+                self.assertIsNone(self.meta(html, "og:image"))
+        self.assertIsNone(self.meta(self.read("404.html"), "description"))
+
+    def test_description_of_unit_is_text(self):
+        """条ページの説明は本文の書き出しで、続きがあれば「…」で終える。"""
+        html = self.read("laws", LAW, "text", "main", "article", "3", "index.html")
+        desc = self.meta(html, "description")
+        self.assertTrue(desc.startswith("「國民の祝日」は、休日とする。 ２　"))
+        self.assertTrue(desc.endswith("…"))
+        self.assertEqual(self.meta(html, "og:title"), "第三條 国民の祝日に関する法律")
+        # 項の外（表）があれば、項の文が短くても「…」を付ける
+        table = self.meta(self.read("laws", LAW, "text", "main", "article", "2", "index.html"), "description")
+        self.assertEqual(table, "「國民の祝日」を次のように定める。…")
+
+    def test_description_has_no_notes(self):
+        """改正ページの説明に、LoJによる要約や自動で作った一言を使わない。"""
+        noted = self.meta(self.read("laws", LAW, "amendments", "19730412-act-10", "index.html"), "description")
+        self.assertNotIn("振替休日", noted)
+        self.assertTrue(noted.endswith("施行）の新旧対照と記録です。"))
+        machine = self.meta(self.read("laws", LAW, "amendments", "20140530-law-43", "index.html"), "description")
+        self.assertNotIn("山の日", machine)
+
     def test_amendment_page(self):
         html = self.read("laws", LAW, "amendments", "20140530-law-43", "index.html")
         self.assertIn("第二條の表に「山の日」（八月十一日）を加える。", html)

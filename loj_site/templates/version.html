@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% block title %}{{ law.title }}（{{ jp(rev.date) }}施行の版）{% endblock %}
+{% block description %}{{ law.title }}（{{ law.number }}）の{{ jp(rev.date) }}施行の版（{{ rev.name }}）の全文です。{% endblock %}
 {% block crumbs %}
 <nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › {{ jp(rev.date) }}施行の版</nav>
 {% endblock %}

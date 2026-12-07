@@ -10,7 +10,22 @@
 {% if canonical %}
 <link rel="canonical" href="{{ canonical }}">
 {% endif %}
+{# 説明（meta description・OGP）の作り方は docs/policy.md の「検索やSNSで出る説明」による。 #}
+{% set description = self.description()|trim %}
+{% if description %}
+<meta name="description" content="{{ description }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ cfg.site_name }}">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="{{ self.title()|trim }}">
+<meta property="og:description" content="{{ description }}">
+{% if canonical %}
+<meta property="og:url" content="{{ canonical }}">
+{% endif %}
+<meta name="twitter:card" content="summary">
+{% endif %}
 {% block meta %}{% endblock %}
+{% if false %}{% block description %}{% endblock %}{% endif %}
 <script>{{ theme_js|safe }}</script>
 <link rel="stylesheet" href="{{ u('assets') }}site.css">
 </head>
