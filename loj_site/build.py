@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from . import dates, model
-from .document import to_kanji
+from .document import outline, to_kanji
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 JST = dt.timezone(dt.timedelta(hours=9))
@@ -66,12 +66,12 @@ class Site:
     def __init__(self, cfg: Config, out: str, today: dt.date):
         self.cfg, self.out, self.today = cfg, out, today
         self.env = Environment(loader=PackageLoader("loj_site", "templates"),
-                               autoescape=select_autoescape(["html", "xml"]),
+                               autoescape=select_autoescape(["html", "xml"]), extensions=["jinja2.ext.do"],
                                trim_blocks=True, lstrip_blocks=True)
         with open(os.path.join(HERE, "assets", "theme.js"), encoding="utf-8") as f:
             theme_js = f.read()  # inlined into <head>, so that the chosen scheme applies before the page is drawn
-        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, excerpt=model.excerpt, cfg=cfg, today=today,
-                                theme_js=theme_js)
+        self.env.globals.update(u=cfg.url, jp=dates.jp, kanji=to_kanji, excerpt=model.excerpt, outline=outline,
+                                cfg=cfg, today=today, theme_js=theme_js)
         self.sitemap: list[str] = []
 
     def page(self, template: str, parts: list[str], index: bool, **ctx):

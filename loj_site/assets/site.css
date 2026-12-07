@@ -139,6 +139,7 @@ main:focus { outline: none; box-shadow: none; }
 code { font-family: var(--mono); font-size: 0.88em; letter-spacing: 0; overflow-wrap: anywhere; }
 
 /* top bar */
+html { scroll-padding-top: calc(var(--top-h) + 0.5rem); }  /* a linked heading (#…) is not hidden under the bar */
 .topbar {
   position: sticky; top: 0; height: var(--top-h); z-index: 20;
   display: flex; align-items: center; gap: 0.9em; padding: 0 1em;
@@ -265,7 +266,10 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 .article-head { font-size: 1em; margin: 0 0 0.25em; font-weight: 700; }
 .article-head a:any-link { color: inherit; text-decoration-color: var(--muted); }
 .doc-head { font-size: 1em; font-weight: 700; margin: 1.5em 0 0.5em 3em; }
-.law-heading { font-size: 1em; margin: 1em 0 0.5em 2em; }
+/* divisions (編・章・節・款・目), indented by rank as in a printed law */
+.division { font-size: 1em; font-weight: 700; margin: 1.5em 0 0.5em; }
+.division.rank-1 { margin-left: 3em; } .division.rank-2 { margin-left: 4em; } .division.rank-3 { margin-left: 5em; }
+.division.rank-4 { margin-left: 6em; } .division.rank-5 { margin-left: 7em; }
 .para { position: relative; }
 .para > p, .item > p { margin: 0 0 0.25em; padding-left: 1em; text-indent: -1em; }
 .item { padding-left: 1em; }
@@ -283,6 +287,16 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 @media (hover: hover) { .unit-toc a:any-link:hover { background: var(--hover-bg); } .unit-toc a:any-link:hover .ulabel { text-decoration: underline; } }
 .ulabel { font-weight: 700; color: var(--link); white-space: nowrap; min-width: 5em; }
 .upre { color: var(--muted); min-width: 0; }
+.toc-division { border-bottom: 1px solid var(--rule); }
+.toc-division > .fold { margin: 0; }
+.toc-division > .fold > .unit-toc { padding-left: 1.25em; }
+.toc-division .unit-toc > li:last-child, .toc-division .unit-toc > li:last-child a:any-link { border-bottom: 0; }
+/* the range of articles is a reading aid, set apart from the division's own heading */
+.toc-range { display: inline-block; margin-left: 0.5em; color: var(--muted); font-weight: 400; font-size: var(--font-size-14); }
+.division-nav ol { list-style: none; margin: 0; padding-left: 1.25em; }
+.division-nav > .fold > ol { padding-left: 0.25em; }
+.division-nav li { margin: 0.35em 0; }
+.division-nav-group { margin: 1em 0 0.25em; font-weight: 700; }
 
 /* timelines */
 .timeline { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--rule); }
@@ -355,6 +369,9 @@ ul.plain { padding-left: 1.25em; }
   .law-text { padding: 1em 1.1em; font-size: var(--font-size-16); }
   .facts > div { grid-template-columns: 1fr; gap: 0.1em; }
   .unit-toc a:any-link { flex-direction: column; gap: 0; }
+  .toc-division > .fold > .unit-toc { padding-left: 0.75em; }
+  .division.rank-1 { margin-left: 1em; } .division.rank-2 { margin-left: 1.5em; } .division.rank-3 { margin-left: 2em; }
+  .division.rank-4 { margin-left: 2.5em; } .division.rank-5 { margin-left: 3em; }
   .unit-link:any-link { display: none; }
   /* the law's tables: one row as one block, so that the last column is not squeezed */
   .table-wrap { margin-left: 0; }

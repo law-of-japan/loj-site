@@ -4,7 +4,8 @@
 {% block title %}{{ unit.label }} {{ law.title }}{% if fixed %}（{{ jp(rev.date) }}施行の版）{% endif %}{% endblock %}
 {% block description %}{% if fixed %}{{ jp(rev.date) }}施行の版。{% endif %}{{ excerpt(unit.node) or unit.label ~ '（' ~ law.title ~ '）の条文です。' }}{% endblock %}
 {% block crumbs %}
-<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a>{% if fixed %} › <a href="{{ u('laws', law.rid, 'v', rev.id) }}">{{ jp(rev.date) }}施行の版</a>{% endif %} › {{ unit.label }}</nav>
+{% set where = u('laws', law.rid, 'v', rev.id) if fixed else u('laws', law.rid) %}
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a>{% if fixed %} › <a href="{{ where }}">{{ jp(rev.date) }}施行の版</a>{% endif %}{% for d in unit.node.path %} › <a href="{{ where }}#{{ d.id }}">{{ d.title }}</a>{% endfor %} › {{ unit.label }}</nav>
 {% endblock %}
 {% block main %}
 <header class="page-head">
@@ -23,7 +24,7 @@
   {% endif %}
 {% endif %}
 
-<div class="law-text unit">{{ m.node(unit.node) }}</div>
+<div class="law-text unit">{{ m.node(unit.node, top=2, from_depth=unit.node.depth) }}</div>
 
 {{ m.share(cfg.abs('laws', law.rid, 'text', unit.id), cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id)) }}
 

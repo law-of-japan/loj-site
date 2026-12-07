@@ -1,22 +1,27 @@
-{# 本文の木を表示する。文字は正本のまま出す。 #}
-{% macro node(n, link=None) %}
+{# 本文の木を表示する。文字は正本のまま出す。
+   見出しの階層（h2〜h6）は、分類のrankによる入れ子の深さで付ける（docs/policy.md「編・章・節」）。`top`は外側の
+   見出し（附則の見出し、最も外の分類、分類のない条）の階層、`from_depth`は数え始める深さ。h6より深くはしない。 #}
+{% macro hn(n, top, from_depth) %}{{ [[top + n.depth - from_depth, 2]|max, 6]|min }}{% endmacro %}
+{% macro node(n, link=None, top=3, from_depth=0) %}
 {% if n.kind == "article" %}
+{% set h = hn(n, top, from_depth) %}
 <section class="article" id="{{ n.id }}">
-  <h3 class="article-head">{% if link %}<a href="{{ link(n.id) }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</h3>
-  {% for c in n.children %}{{ node(c, link) }}{% endfor %}
+  <h{{ h }} class="article-head">{% if link %}<a href="{{ link(n.id) }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</h{{ h }}>
+  {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
 </section>
 {% elif n.kind == "heading" %}
-{% if n.level == 1 %}<h2 class="doc-head">{{ n.title }}</h2>{% else %}<h3 class="law-heading">{{ n.title }}</h3>{% endif %}
+{% set h = hn(n, top, from_depth) %}
+{% if n.is_division %}<h{{ h }} class="division rank-{{ n.rank }}" id="{{ n.id }}">{{ n.title }}</h{{ h }}>{% else %}<h{{ h }} class="doc-head">{{ n.title }}</h{{ h }}>{% endif %}
 {% elif n.kind == "paragraph" %}
 <div class="para" id="{{ n.id }}">
   {% if link and "/article/" not in n.id %}<a class="unit-link" href="{{ link(n.id) }}" aria-label="この項のページ">¶</a>{% endif %}
   {% if n.text %}<p>{{ n.text }}</p>{% endif %}
-  {% for c in n.children %}{{ node(c, link) }}{% endfor %}
+  {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
 </div>
 {% elif n.kind == "item" %}
 <div class="item" id="{{ n.id }}">
   {% if n.text %}<p>{{ n.text }}</p>{% endif %}
-  {% for c in n.children %}{{ node(c, link) }}{% endfor %}
+  {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
 </div>
 {% elif n.kind == "table" %}
 <div class="table-wrap"><table class="law-table" id="{{ n.id }}">
@@ -29,12 +34,37 @@
 {% endif %}
 {% endmacro %}
 
-{% macro document(docs, link=None) %}
+{% macro document(docs, link=None, top=3) %}
 {% for d in docs %}
 <div class="law-doc" data-scope="{{ d.scope }}">
-  {% for n in d.children %}{{ node(n, link) }}{% endfor %}
+  {% for n in d.children %}{{ node(n, link, top) }}{% endfor %}
 </div>
 {% endfor %}
+{% endmacro %}
+
+{# 分類（編・章・節等）で分けた目次。分類は畳み、中に条の一覧を置く。`entries`は`outline`の列。
+   `link`は単位のページ、`anchor`は分類の見出しのページ内の位置（なければ分類を畳む目次の`id`にする）。 #}
+{% macro toc(entries, link, preview=None) %}
+<ol class="unit-toc">
+  {% for e in entries %}
+  {% if e.heading %}
+  <li class="toc-division">
+    <details class="fold" id="{{ e.heading.id }}"><summary>{{ e.heading.title }} <span class="toc-range">{{ e.first.label }}{% if e.last is not sameas e.first %}〜{{ e.last.label }}{% endif %}</span></summary>{{ toc(e.children, link, preview) }}</details>
+  </li>
+  {% else %}
+  <li><a href="{{ link(e.id) }}"><span class="ulabel">{{ e.label }}</span>{% if preview %}<span class="upre">{{ preview(e.node) }}</span>{% endif %}</a></li>
+  {% endif %}
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# 版ページの、分類の見出しへ飛ぶ目次。条は並べない。 #}
+{% macro division_nav(entries) %}
+<ol>
+  {% for e in entries if e.heading %}
+  <li><a href="#{{ e.heading.id }}">{{ e.heading.title }}</a>{% if e.children|selectattr('heading', 'defined')|list %}{{ division_nav(e.children) }}{% endif %}</li>
+  {% endfor %}
+</ol>
 {% endmacro %}
 
 {% macro marked(parts) %}{% for text, changed in parts %}{% if changed %}<mark class="chg">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{% endmacro %}
