@@ -25,6 +25,19 @@
   {% if rev.next %}<a rel="next" href="{{ u('laws', law.rid, 'v', rev.next.id) }}">次の版（{{ jp(rev.next.date) }}）→</a>{% endif %}
 </nav>
 
+{% set nav = [] %}
+{% for name, units in rev.unit_groups() %}{% set entries = outline(units) %}{% if entries|selectattr('heading', 'defined')|list %}{% do nav.append((name, entries)) %}{% endif %}{% endfor %}
+{% if nav %}
+<nav class="block division-nav" aria-label="編・章・節">
+  <details class="fold"><summary>編・章・節へ移る</summary>
+  {% for name, entries in nav %}
+  {% if name %}<p class="division-nav-group">{{ name }}</p>{% endif %}
+  {{ m.division_nav(entries) }}
+  {% endfor %}
+  </details>
+</nav>
+{% endif %}
+
 <div class="law-text">
   <h2 class="law-title">{{ rev.title }}</h2>
   {{ m.document(rev.docs, link=link_rev(rev)) }}

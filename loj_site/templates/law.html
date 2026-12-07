@@ -55,13 +55,7 @@
 <section class="block">
   <h2>目次</h2>
   {% for name, units in cur.unit_groups() %}
-  {% set toc %}
-  <ol class="unit-toc">
-    {% for unit in units %}
-    <li><a href="{{ u('laws', law.rid, 'text', unit.id) }}"><span class="ulabel">{{ unit.label }}</span><span class="upre">{{ preview(unit.node) }}</span></a></li>
-    {% endfor %}
-  </ol>
-  {% endset %}
+  {% set toc = m.toc(outline(units), link_cur, preview) %}
   {% if name %}
   <details class="fold"><summary>{{ name }}</summary>{{ toc }}</details>
   {% else %}

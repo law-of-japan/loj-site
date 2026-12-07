@@ -145,6 +145,99 @@ class ParseTest(unittest.TestCase):
         ])
 
 
+# 分類の所属は見出しの`#`の数ではなくrankで決める（HEAD-01・HEAD-02）。`#`の数をわざと揃えずに書く
+DIVIDED = """# 第一編　総則
+#### 第一章　通則
+## 第一条
+<!-- loj:paragraph number=1 -->
+第一条の文。
+<!-- loj:end-paragraph -->
+## 第二章　人
+### 第一節　能力
+## 第二条
+<!-- loj:paragraph number=1 -->
+第二条の文。
+<!-- loj:end-paragraph -->
+### 第一節ノ二　住所
+## 第三条
+<!-- loj:paragraph number=1 -->
+第三条の文。
+<!-- loj:end-paragraph -->
+# 第二編　物権
+## 第四条
+<!-- loj:paragraph number=1 -->
+第四条の文。
+<!-- loj:end-paragraph -->
+"""
+
+DIVIDED_REST = """## 第五条
+<!-- loj:paragraph number=1 -->
+第五条の文。
+<!-- loj:end-paragraph -->
+"""
+
+
+class DivisionTest(unittest.TestCase):
+    def docs(self):
+        law = {"supplements": [{"key": "original", "title": "制定附則"}],
+               "documents": [{"path": "a.md", "parent": "main"}, {"path": "b.md", "parent": "main"},
+                             {"path": "s1.md", "parent": "supplement/original"},
+                             {"path": "s2.md", "parent": "supplement/original"}]}
+        return read_law(law, {"a.md": DIVIDED, "b.md": DIVIDED_REST, "s1.md": SUPP_ARTICLES,
+                              "s2.md": SUPP_ARTICLES_REST})
+
+    def test_division_ids(self):
+        main = self.docs()[0]
+        ids = [n.id for n in main.children if n.is_division]
+        self.assertEqual(ids, ["main/part/1", "main/part/1/chapter/1", "main/part/1/chapter/2",
+                               "main/part/1/chapter/2/section/1", "main/part/1/chapter/2/section/1-2", "main/part/2"])
+        # 条のIDは分類を飛ばす（ID-01）
+        self.assertEqual([u.id for u in main.units()], ["main/article/1", "main/article/2", "main/article/3",
+                                                         "main/article/4"])
+
+    def test_paths_and_depths(self):
+        docs = self.docs()
+        got = [([h.title for h in u.path], u.depth) for doc in docs for u in doc.units()]
+        self.assertEqual(got, [
+            (["第一編　総則", "第一章　通則"], 2),
+            (["第一編　総則", "第二章　人", "第一節　能力"], 3),
+            (["第一編　総則", "第二章　人", "第一節ノ二　住所"], 3),
+            (["第二編　物権"], 1),
+            (["第二編　物権"], 1),                 # 分割した次のファイルも、開いている分類に属する
+            ([], 1), ([], 1), ([], 1),             # 附則の条は附則の見出しの中。附則の見出しは分類でない
+        ])
+        heads = [(n.title, n.depth) for n in docs[0].children if n.kind == "heading"]
+        self.assertEqual(heads[:4], [("第一編　総則", 0), ("第一章　通則", 1), ("第二章　人", 1), ("第一節　能力", 2)])
+        supp = docs[2].children[0]
+        self.assertEqual((supp.title, supp.is_division, supp.depth), ("附　則", False, 0))
+
+    def test_outline(self):
+        docs = self.docs()
+        units = [u for doc in docs[:2] for u in doc.units()]
+
+        def shape(entries):
+            return [(e["heading"].title, e["first"].number, e["last"].number, shape(e["children"]))
+                    if isinstance(e, dict) else e.number for e in entries]
+
+        self.assertEqual(shape(d.outline(units)), [
+            ("第一編　総則", "1", "3", [
+                ("第一章　通則", "1", "1", ["1"]),
+                ("第二章　人", "2", "3", [("第一節　能力", "2", "2", ["2"]), ("第一節ノ二　住所", "3", "3", ["3"])]),
+            ]),
+            ("第二編　物権", "4", "5", ["4", "5"]),
+        ])
+        # 分類のない法令は、単位をそのまま並べる
+        plain = d.parse(MD, "main", "本則").units()
+        self.assertEqual(d.outline(plain), plain)
+
+    def test_not_divisions(self):
+        self.assertIsNone(d.division_of("附　則"))
+        self.assertIsNone(d.division_of("第一条"))
+        self.assertIsNone(d.division_of("第一章"))           # 名称のない分類は分類として読まない
+        self.assertEqual(d.division_of("第二章の二　補則"), (2, "chapter", "2-2"))
+        self.assertEqual(d.division_of("第三款 雑則"), (4, "subsection", "3"))
+
+
 class DatesTest(unittest.TestCase):
     def test_wareki(self):
         self.assertEqual(dates.jp("1948-07-20"), "1948年（昭和23年）7月20日")

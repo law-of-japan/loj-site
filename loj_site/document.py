@@ -19,6 +19,10 @@ KANJI_UNITS = {"十": 10, "百": 100, "千": 1000}
 NUM = "〇一二三四五六七八九十百千"
 ARTICLE = re.compile(rf"^第([{NUM}]+)[条條]((?:の[{NUM}]+)*)(?:\s|$)")
 ARTICLE_RANGE = re.compile(rf"^第([{NUM}]+)[条條]((?:の[{NUM}]+)*)(?:から|乃至)第([{NUM}]+)[条條]((?:の[{NUM}]+)*)まで")
+# 分類（編・章・節・款・目）の見出し（HEAD-01）。rankはHEAD-02、IDの語はID-01による
+DIVISION = re.compile(rf"^第([{NUM}]+)([編章節款目])((?:[のノ][{NUM}]+)*)[ 　]\S")
+DIVISION_KINDS = {"編": (1, "part"), "章": (2, "chapter"), "節": (3, "section"), "款": (4, "subsection"),
+                  "目": (5, "division")}
 
 
 def kanji_to_int(s: str) -> int:
@@ -40,7 +44,7 @@ def kanji_to_int(s: str) -> int:
 def branch_number(main: str, branches: str) -> str:
     """「二」「の二」から`2-2`のような番号を作る（枝番号のハイフンは番号の一部）。"""
     parts = [str(kanji_to_int(main))]
-    parts += [str(kanji_to_int(b)) for b in branches.split("の") if b]
+    parts += [str(kanji_to_int(b)) for b in branches.replace("ノ", "の").split("の") if b]
     return "-".join(parts)
 
 
@@ -55,6 +59,15 @@ def article_number(heading: str) -> str | None:
     return None
 
 
+def division_of(heading: str) -> tuple[int, str, str] | None:
+    """分類の見出しから、(rank, IDの語, 番号)を作る。分類でなければNone。"""
+    m = DIVISION.match(heading)
+    if not m:
+        return None
+    rank, word = DIVISION_KINDS[m.group(2)]
+    return rank, word, branch_number(m.group(1), m.group(3))
+
+
 @dataclass
 class Node:
     kind: str                         # article / paragraph / item / table / row / cell / heading / line
@@ -63,7 +76,14 @@ class Node:
     title: str = ""                   # 条・見出しの見出し文
     text: str = ""                    # 項・号・セル・行の文（本文のまま）
     children: list["Node"] = field(default_factory=list)
-    level: int = 0                    # 見出しの階層（heading）
+    level: int = 0                    # 見出しの`#`の数（heading）。表示上の深さで、所属には使わない（HEAD-01）
+    rank: int = 0                     # 分類の見出しのrank（編=1〜目=5。HEAD-02）。分類でない見出しは0
+    depth: int = 0                    # 見出し・条が入っている見出しの数（分類と、附則の見出し等）
+    path: tuple["Node", ...] = ()     # 条・条の外の項が属する分類の見出し（外側から）
+
+    @property
+    def is_division(self) -> bool:
+        return self.kind == "heading" and self.rank > 0
 
     def walk(self):
         yield self
@@ -90,6 +110,7 @@ class Document:
     children: list[Node] = field(default_factory=list)
     label: str = ""                   # 附則の見出しの原文のラベル（字間を除く。例: 附則）
     note: str = ""                    # 附則が二つ以上あるとき、区別のために添える名前
+    open: list[Node] = field(default_factory=list)   # 文書の終わりで開いている見出し（分割した次のファイルへ続く）
 
     @property
     def is_supplement(self) -> bool:
@@ -119,10 +140,19 @@ class Document:
         return out
 
 
-def parse(md: str, scope: str, title: str) -> Document:
+def parse(md: str, scope: str, title: str, open_headings: list[Node] | None = None) -> Document:
+    """本文を読む。`open_headings`は、同じscopeの前のファイルの終わりで開いていた見出し（`Document.open`）。
+
+    分類の所属は、見出しの`#`の数ではなく分類のrankで決める（HEAD-02）。分類でない見出し（附則の見出し等）は、
+    開いている見出しをすべて閉じ、その後の分類・条を入れる。
+    """
     doc = Document(scope, title)
     stack: list[Node] = []           # 条・項・号・表・行・セルの入れ子
     article: Node | None = None
+    headings: list[Node] = list(open_headings or [])   # 開いている見出し（外側から）
+
+    def divisions() -> tuple[Node, ...]:
+        return tuple(h for h in headings if h.is_division)
 
     def parent_list() -> list[Node]:
         if stack:
@@ -151,6 +181,8 @@ def parse(md: str, scope: str, title: str) -> Document:
             if name in ("paragraph", "item", "table"):
                 num = attrs.get("number", "")
                 node = Node(name, f"{base_id()}/{name}/{num}", number=num)
+                if name == "paragraph" and not stack and article is None:
+                    node.path, node.depth = divisions(), len(headings)
                 parent_list().append(node)
                 stack.append(node)
             elif name == "row":
@@ -173,20 +205,60 @@ def parse(md: str, scope: str, title: str) -> Document:
             stack.clear()
             num = article_number(text)
             if num is not None:
-                article = Node("article", f"{scope}/article/{num}", number=num, title=text)
+                article = Node("article", f"{scope}/article/{num}", number=num, title=text,
+                               depth=len(headings), path=divisions())
                 doc.children.append(article)
+                continue
+            article = None
+            if doc.is_supplement and not doc.label and not doc.children:
+                doc.label = text.replace("\u3000", "")      # 附則の最初の見出し（HEAD-03）
+            node = Node("heading", "", title=text, level=len(h.group(1)))
+            div = division_of(text)
+            if div:
+                node.rank, word, node.number = div
+                while headings and headings[-1].rank >= node.rank:
+                    headings.pop()
+                parent = headings[-1].id if headings and headings[-1].is_division else scope
+                node.id = f"{parent}/{word}/{node.number}"
             else:
-                article = None
-                if doc.is_supplement and not doc.label and not doc.children:
-                    doc.label = text.replace("\u3000", "")      # 附則の最初の見出し（HEAD-03）
-                doc.children.append(Node("heading", "", title=text, level=len(h.group(1))))
+                # 分類でも条でもない見出し: 附則の見出し（HEAD-03）と附属資料の見出し。本則では、形の合わない見出し
+                # （空白のない「第一章総則」、名称のない「第一章」等）は未認識の見出しで、検査（HEAD-01）を通らない
+                headings = []
+            node.depth = len(headings)
+            headings.append(node)
+            doc.children.append(node)
             continue
         if stack:
             cur = stack[-1]
             cur.text += line
         else:
             parent_list().append(Node("line", "", text=line))
+    doc.open = headings
     return doc
+
+
+def outline(units: list) -> list:
+    """目次のために、ページを作る単位（`Node`か、`node`を持つもの）を、属する分類の見出しの木に並べる。
+
+    返す列の要素は、単位か、分類の`{"heading": Node, "children": [...], "first": 単位, "last": 単位}`である。
+    単位のない分類は出さない。
+    """
+    root: list = []
+    open_: list[dict] = []
+    for u in units:
+        path = getattr(u, "node", u).path
+        i = 0
+        while i < len(open_) and i < len(path) and open_[i]["heading"] is path[i]:
+            i += 1
+        del open_[i:]
+        for h in path[i:]:
+            entry = {"heading": h, "children": [], "first": u, "last": u}
+            (open_[-1]["children"] if open_ else root).append(entry)
+            open_.append(entry)
+        (open_[-1]["children"] if open_ else root).append(u)
+        for e in open_:
+            e["last"] = u
+    return root
 
 
 def scope_title(law: dict, scope: str) -> str:
@@ -209,9 +281,11 @@ def read_version(law: dict, read) -> list[Document]:
     """
     docs = []
     labels: dict[str, str] = {}
+    open_headings: dict[str, list[Node]] = {}
     for d in law.get("documents", []):
         scope = d["parent"]
-        doc = parse(read(d["path"]), scope, scope_title(law, scope))
+        doc = parse(read(d["path"]), scope, scope_title(law, scope), open_headings.get(scope))
+        open_headings[scope] = doc.open
         if doc.is_supplement:
             doc.label = labels.setdefault(scope, doc.label or "附則")
         docs.append(doc)
