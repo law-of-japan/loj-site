@@ -52,6 +52,13 @@ class ExcerptKeepsSelectors(unittest.TestCase):
     def test_more_after_table(self):
         self.assertEqual(model.excerpt(self.article("あ。", table=True)), "あ。…")
 
+    def test_paragraph_as_unit(self):
+        """条の外の項（附則の項等）がページの単位のときも、項自身の文から始める。"""
+        para = Node("paragraph", "supplement/original/paragraph/1", text="あ。")
+        self.assertEqual(model.excerpt(para), "あ。")
+        para.children.append(Node("item", "supplement/original/paragraph/1/item/1", text="一　い"))
+        self.assertEqual(model.excerpt(para), "あ。 一　い")
+
     def test_stop_at_table_between_paragraphs(self):
         """項と項の間に表があれば、表の前で切る（後の項を続けない）。"""
         node = self.article("あ。", "２　う。")

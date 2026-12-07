@@ -459,7 +459,7 @@ def excerpt(node: Node, limit: int = 100) -> str:
     more = False
     for n in node.walk():
         if n is node or n.kind in ("article", "paragraph", "item"):
-            if n is not node and n.text:
+            if n.kind in ("paragraph", "item") and n.text:
                 texts.append(n.text)
         elif n.text or n.children:
             more = True

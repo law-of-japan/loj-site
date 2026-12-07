@@ -201,6 +201,11 @@ class HolidaySite(unittest.TestCase):
         rev = next(r for r in self.laws[0].revs if r.id == "y910yene")
         self.assertTrue(self.meta(html, "description").startswith(f"{dates.jp(rev.date)}施行の版。「"))
 
+    def test_description_of_supplement_paragraph(self):
+        """附則の項のページの説明は、項の文で始まる。"""
+        html = self.read("laws", LAW, "text", "supplement", "original", "paragraph", "1", "index.html")
+        self.assertEqual(self.meta(html, "description"), "この法律は、公布の日からこれを施行する。")
+
     def test_description_of_law(self):
         desc = self.meta(self.read("laws", LAW, "index.html"), "description")
         self.assertEqual(desc, "国民の祝日に関する法律（昭和二十三年法律第百七十八号）の今の条文と、改正の移り変わりです。")
