@@ -148,11 +148,12 @@ class HolidaySite(unittest.TestCase):
                       self.read("404.html"))
 
     def test_about_page(self):
-        """説明のページは検索エンジンに載せ、字体が原文のままであることを書く（docs/policy.md「字体」）。"""
+        """説明のページは検索エンジンに載せ、本文の字体を正本のまま示すことを書く（docs/policy.md「字体」）。"""
         html = self.read("about", "index.html")
         self.assertNotIn('name="robots"', html)
         self.assertIn("https://example.org/base/about/", self.read("sitemap.xml"))
-        self.assertIn("本文の字体（「國」「條」等）は原文のままです。", html)
+        self.assertIn("本文の字体（「國」「條」等）は、正本の字のまま示します。", html)
+        self.assertNotIn("原文のままです", html)
 
     def meta(self, html: str, key: str) -> str | None:
         m = re.search(rf'<meta (?:name|property)="{key}" content="([^"]*)">', html)

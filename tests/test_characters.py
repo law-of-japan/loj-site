@@ -31,7 +31,7 @@ HAVE = all(os.path.isdir(os.path.join(ROOT, n)) for n in (LAW, "loj-registry", "
 SAMPLE = "\uFA19\u845B\U000E0100\u3013"
 TODAY = dt.date(2026, 12, 6)
 ANCHOR = "美しい風習"                # 第一条の文。制定から今まで変わっていない
-NOTE = "字体（「國」「條」等）は原文のままです。"
+NOTE = "字体（「國」「條」等）は原文のままです。"   # 出さなくなった一行（#21）
 IVS = "\u845B\U000E0100"
 
 
@@ -138,10 +138,13 @@ class CharactersKept(unittest.TestCase):
                 content = html.split(f'<meta {key} content="')[1].split('"')[0]
                 self.assertIn(ANCHOR + SAMPLE, content)
 
-    def test_note_on_full_text(self):
+    def test_no_note_on_full_text(self):
+        """本文の前に字体の一行を出さない。字体の照合が未確認の版の「出典」と食い違うため（#21）。"""
         for parts in (("laws", LAW, "index.html"), ("laws", LAW, "v", self.current, "index.html")):
             with self.subTest("/".join(parts)):
-                self.assertIn(NOTE, self.read(*parts))
+                html = self.read(*parts)
+                self.assertNotIn(NOTE, html)
+                self.assertNotIn("原文のまま", html)
 
     def test_titles_use_registry_label(self):
         law = self.laws[0]
