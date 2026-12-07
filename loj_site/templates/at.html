@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}日付で引く {{ law.title }}{% endblock %}
+{% block description %}{{ law.title }}（{{ law.number }}）の、日付を指定してその日の条文の版を引くページです。{% endblock %}
 {% block crumbs %}
 <nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › 日付で引く</nav>
 {% endblock %}

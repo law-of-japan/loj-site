@@ -429,14 +429,42 @@ def here_in(history: list[dict], rev: "Rev") -> str | None:
     return found
 
 
+def _cut(t: str, limit: int, more: bool = False) -> str:
+    """先頭から`limit`字で切り、続きがあれば「…」を付ける。字は変えない。"""
+    end = limit
+    # 異体字セレクタ（IVS等）・結合文字を、前の字から切り離さない
+    while end < len(t) and unicodedata.category(t[end]) in ("Mn", "Me"):
+        end += 1
+    if len(t) <= end:
+        return t + "…" if more else t
+    return t[:end] + "…"
+
+
+def _texts(node: Node) -> list[str]:
+    return [n.text for n in node.walk() if n.kind in ("paragraph", "item") and n.text]
+
+
 def preview(node: Node, limit: int = 48) -> str:
     """目次に添える書き出し（本文の先頭）。"""
-    for n in node.walk():
-        if n.kind in ("paragraph", "item") and n.text:
-            t = re.sub(r"^[０-９0-9]+　", "", n.text)
-            end = limit
-            # 異体字セレクタ（IVS等）・結合文字を、前の字から切り離さない
-            while end < len(t) and unicodedata.category(t[end]) in ("Mn", "Me"):
-                end += 1
-            return t if len(t) <= end else t[:end] + "…"
+    for t in _texts(node)[:1]:
+        return _cut(re.sub(r"^[０-９0-9]+　", "", t), limit)
     return ""
+
+
+def excerpt(node: Node, limit: int = 100) -> str:
+    """ページの説明（meta description・OGP）に使う本文の書き出し。項・号の文を順に空白でつなぎ、
+    `limit`字で切る。項・号の外の文（表等）に当たったら、途中が抜けて前後が続いて見えないよう、そこで切って
+    「…」を付ける。"""
+    texts: list[str] = []
+    more = False
+    for n in node.walk():
+        if n is node or n.kind in ("article", "paragraph", "item"):
+            if n.kind in ("paragraph", "item") and n.text:
+                texts.append(n.text)
+        elif n.text or n.children:
+            more = True
+            break
+    if not texts:
+        return ""
+    texts[0] = re.sub(r"^[０-９0-9]+　", "", texts[0])
+    return _cut(" ".join(texts), limit, more=more)

@@ -13,7 +13,10 @@ import shutil
 import tempfile
 import unittest
 
+from unittest import mock
+
 from loj_site import build as b
+from loj_site import dates, model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("LOJ_ROOT", os.path.join(HERE, "..", ".."))
@@ -151,6 +154,62 @@ class HolidaySite(unittest.TestCase):
         self.assertIn("https://example.org/base/about/", self.read("sitemap.xml"))
         self.assertIn("本文の字体（「國」「條」等）は原文のままです。", html)
 
+    def meta(self, html: str, key: str) -> str | None:
+        m = re.search(rf'<meta (?:name|property)="{key}" content="([^"]*)">', html)
+        return m.group(1) if m else None
+
+    def test_description(self):
+        """全ページ（404を除く）に説明とOGPを出す（docs/policy.md「検索やSNSで出る説明」）。"""
+        for page in self.pages():
+            if page.endswith("404.html"):
+                continue
+            with open(page, encoding="utf-8") as f:
+                html = f.read()
+            with self.subTest(page=page):
+                desc = self.meta(html, "description")
+                self.assertTrue(desc)
+                self.assertEqual(self.meta(html, "og:description"), desc)
+                self.assertTrue(self.meta(html, "og:title"))
+                canonical = re.search(r'<link rel="canonical" href="([^"]*)">', html).group(1)
+                self.assertEqual(self.meta(html, "og:url"), canonical)
+                self.assertEqual(self.meta(html, "twitter:card"), "summary")
+                self.assertIsNone(self.meta(html, "og:image"))
+        self.assertIsNone(self.meta(self.read("404.html"), "description"))
+
+    def test_description_of_unit_is_text(self):
+        """条ページの説明は本文の書き出しで、続きがあれば「…」で終える。"""
+        html = self.read("laws", LAW, "text", "main", "article", "3", "index.html")
+        desc = self.meta(html, "description")
+        self.assertTrue(desc.startswith("「國民の祝日」は、休日とする。 ２　"))
+        self.assertTrue(desc.endswith("…"))
+        self.assertEqual(self.meta(html, "og:title"), "第三條 国民の祝日に関する法律")
+        # 項の外（表）があれば、項の文が短くても「…」を付ける
+        table = self.meta(self.read("laws", LAW, "text", "main", "article", "2", "index.html"), "description")
+        self.assertEqual(table, "「國民の祝日」を次のように定める。…")
+
+    def test_description_has_no_notes(self):
+        """改正ページの説明に、LoJによる要約や自動で作った一言を使わない。"""
+        noted = self.meta(self.read("laws", LAW, "amendments", "19730412-act-10", "index.html"), "description")
+        self.assertNotIn("振替休日", noted)
+        self.assertTrue(noted.endswith("施行）の新旧対照と記録です。"))
+        machine = self.meta(self.read("laws", LAW, "amendments", "20140530-law-43", "index.html"), "description")
+        self.assertNotIn("山の日", machine)
+
+    def test_description_of_fixed_unit(self):
+        """版の中の条の説明は、施行日を書き出しの前に付ける。"""
+        html = self.read("laws", LAW, "v", "y910yene", "text", "main", "article", "2", "index.html")
+        rev = next(r for r in self.laws[0].revs if r.id == "y910yene")
+        self.assertTrue(self.meta(html, "description").startswith(f"{dates.jp(rev.date)}施行の版。「"))
+
+    def test_description_of_supplement_paragraph(self):
+        """附則の項のページの説明は、項の文で始まる。"""
+        html = self.read("laws", LAW, "text", "supplement", "original", "paragraph", "1", "index.html")
+        self.assertEqual(self.meta(html, "description"), "この法律は、公布の日からこれを施行する。")
+
+    def test_description_of_law(self):
+        desc = self.meta(self.read("laws", LAW, "index.html"), "description")
+        self.assertEqual(desc, "国民の祝日に関する法律（昭和二十三年法律第百七十八号）の今の条文と、改正の移り変わりです。")
+
     def test_amendment_page(self):
         html = self.read("laws", LAW, "amendments", "20140530-law-43", "index.html")
         self.assertIn("第二條の表に「山の日」（八月十一日）を加える。", html)
@@ -225,6 +284,27 @@ class HolidaySiteLong(unittest.TestCase):
         self.assertLess(current, fold)
 
 
+@unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
+class LawDescriptionWithoutCurrent(unittest.TestCase):
+    """今の条文を確かめていない法令・今の版がない法令の説明に、「今の条文」と言わない。"""
+
+    def build(self, today: dt.date) -> str:
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        self.addCleanup(shutil.rmtree, out, True)
+        b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [LAW]), today)
+        with open(os.path.join(out, "laws", LAW, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        return re.search(r'<meta name="description" content="([^"]*)">', html).group(1)
+
+    def test_not_confirmed(self):
+        with mock.patch.object(model.Law, "confirmed", new_callable=mock.PropertyMock, return_value=False):
+            desc = self.build(dt.date(2026, 12, 6))
+        self.assertEqual(desc, "国民の祝日に関する法律（昭和二十三年法律第百七十八号）と、収録している改正の移り変わりです。")
+
+    def test_no_current_revision(self):
+        self.assertNotIn("今の条文", self.build(dt.date(1948, 1, 1)))
+
+
 class UndatedLawSite(unittest.TestCase):
     """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。"""
 
@@ -272,6 +352,7 @@ coverage:
 
     def test_no_revision_notice(self):
         self.assertIn("条文をまだ載せていない", self.html)
+        self.assertIn('<meta name="description" content="民法（明治二十九年法律第八十九号）。条文はまだ載せていません。">', self.html)
         self.assertNotIn("今の条文まで揃っていない", self.html)
         self.assertNotIn("<h2>改正の年表</h2>", self.html)
         self.assertNotIn("原文の題名", self.html)

@@ -35,6 +35,37 @@ NOTE = "字体（「國」「條」等）は原文のままです。"
 IVS = "\u845B\U000E0100"
 
 
+class ExcerptKeepsSelectors(unittest.TestCase):
+    def article(self, *texts: str, table: bool = False) -> Node:
+        children = [Node("paragraph", f"main/article/1/paragraph/{i + 1}", text=t) for i, t in enumerate(texts)]
+        if table:
+            children[-1].children.append(Node("table", "main/article/1/paragraph/1/table",
+                                              children=[Node("row", "r", children=[Node("cell", "c", text="い")])]))
+        return Node("article", "main/article/1", children=children)
+
+    def test_cut_after_selector(self):
+        self.assertEqual(model.excerpt(self.article("あ" * 9 + IVS + "いう"), limit=10), "あ" * 9 + IVS + "…")
+
+    def test_paragraphs_joined(self):
+        self.assertEqual(model.excerpt(self.article("あ。", "２　い。")), "あ。 ２　い。")
+
+    def test_more_after_table(self):
+        self.assertEqual(model.excerpt(self.article("あ。", table=True)), "あ。…")
+
+    def test_paragraph_as_unit(self):
+        """条の外の項（附則の項等）がページの単位のときも、項自身の文から始める。"""
+        para = Node("paragraph", "supplement/original/paragraph/1", text="あ。")
+        self.assertEqual(model.excerpt(para), "あ。")
+        para.children.append(Node("item", "supplement/original/paragraph/1/item/1", text="一　い"))
+        self.assertEqual(model.excerpt(para), "あ。 一　い")
+
+    def test_stop_at_table_between_paragraphs(self):
+        """項と項の間に表があれば、表の前で切る（後の項を続けない）。"""
+        node = self.article("あ。", "２　う。")
+        node.children[0].children.append(Node("table", "t", children=[Node("row", "r", children=[Node("cell", "c", text="い")])]))
+        self.assertEqual(model.excerpt(node), "あ。…")
+
+
 class PreviewKeepsSelectors(unittest.TestCase):
     def preview(self, text: str) -> str:
         return model.preview(Node("paragraph", "main/article/1/paragraph/1", text=text), limit=48)
@@ -98,6 +129,14 @@ class CharactersKept(unittest.TestCase):
                 html = self.read(*parts)
                 self.assertIn(ANCHOR + SAMPLE, html)
                 self.assertNotIn(ANCHOR + unicodedata.normalize("NFC", SAMPLE), html)
+
+    def test_description_keeps_code_points(self):
+        """条ページの説明（meta description・OGP）も、本文の字を変えない。"""
+        html = self.read("laws", LAW, "text", "main", "article", "1", "index.html")
+        for key in ('name="description"', 'property="og:description"'):
+            with self.subTest(key):
+                content = html.split(f'<meta {key} content="')[1].split('"')[0]
+                self.assertIn(ANCHOR + SAMPLE, content)
 
     def test_note_on_full_text(self):
         for parts in (("laws", LAW, "index.html"), ("laws", LAW, "v", self.current, "index.html")):
