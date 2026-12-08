@@ -490,5 +490,44 @@ documents:
                         broken.append((os.path.relpath(page, self.out), href))
         self.assertEqual(broken, [])
 
+CIVIL = "18960427-law-89"
+HAVE_CIVIL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CIVIL, "loj-registry"))
+
+
+@unittest.skipUnless(HAVE_CIVIL, "民法・登録台帳のcheckoutがない")
+class CivilCodeSite(unittest.TestCase):
+    """民法の正本で、施行日を確かめていない制定時の版だけを版ページに出すことを確かめる。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cfg = b.Config("https://example.org", "/base", "テスト", [CIVIL])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 6))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.out, ignore_errors=True)
+
+    def test_no_current_text(self):
+        law = self.laws[0]
+        self.assertEqual(law.revs, [])
+        self.assertEqual([r.id for r in law.undated], ["7m3x9k2t"])
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", CIVIL, "text")))
+
+    def test_not_in_sitemap(self):
+        self.assertEqual([u for u in self.site.sitemap if f"/laws/{CIVIL}/" in u], [])
+        with open(os.path.join(self.out, "laws", CIVIL, "index.html"), encoding="utf-8") as f:
+            self.assertIn('<meta name="robots" content="noindex">', f.read())
+
+    def test_unit_paths_have_no_colon(self):
+        """Windowsで生成が止まらないよう、ページを作る単位のノードIDに`:`（範囲の削除条）がないことを確かめる。
+
+        版が増えて`:`を含む単位ができたら、この試験は落ちる。そのときはWindowsのCIでの生成の扱いを決める。
+        """
+        units = [u.id for r in self.laws[0].undated for u in r.units()]
+        self.assertTrue(units)                      # 単位がなくて素通りしないように
+        self.assertEqual([i for i in units if ":" in i], [])
+
+
 if __name__ == "__main__":
     unittest.main()

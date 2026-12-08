@@ -36,6 +36,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the civil code (18960427-law-89)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: law-of-japan/18960427-law-89
+          path: 18960427-law-89
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
