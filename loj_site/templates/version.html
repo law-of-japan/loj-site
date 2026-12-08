@@ -14,6 +14,12 @@
 
 {% if rev.undated %}
 <div class="band diff" role="note"><strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。{% if cur %}<a href="{{ u('laws', law.rid) }}">今の条文を見る</a>{% endif %}</div>
+{% elif not law.confirmed and rev.date <= today.isoformat() %}
+{% if law.latest and rev.id == law.latest.id %}
+<div class="band diff" role="note"><strong>今の条文か分かりません。</strong>この法令は途中の改正までしか収録していません。</div>
+{% else %}
+<div class="band diff" role="note"><strong>今の条文ではありません。</strong>{{ jp(rev.date) }}に施行された版です。</div>
+{% endif %}
 {% elif cur and rev.id == cur.id %}
 <div class="band same" role="note"><strong>今の条文の版です。</strong></div>
 {% elif cur and rev.index < cur.index %}
