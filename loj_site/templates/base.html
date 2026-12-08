@@ -39,6 +39,24 @@
 <script>window.lojTheme.connectAll();</script>
 <main id="main" tabindex="-1">
 {% block crumbs %}{% endblock %}
+{# 作り直しが止まった・遅れたときの知らせ（docs/policy.md「今の版」）。施行日を過ぎた版があれば、site.jsが出す #}
+{% if pending %}
+{# このページが示す版（版ページ・版の中の条）。施行日が来たのがそれなら「その後に施行された改正」と言わない #}
+{% set own = rev.id if rev is defined and rev else none %}
+<div class="notice warn" role="note" data-pending hidden><strong class="notice-head" data-pending-head>このページは、その後に施行された改正を反映していません</strong>
+  {%- if pending|selectattr('rev_id', 'equalto', own)|list %}<strong class="notice-head" data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>{% endif -%}
+  {{ jp(today) }}の時点で作ったページです。
+  <ul class="plain">
+    {% for p in pending %}
+    {% if p.rev_id == own %}
+    <li data-from="{{ p.date }}" data-self hidden>{{ p.label }}（このページの版）</li>
+    {% else %}
+    <li data-from="{{ p.date }}" hidden><a href="{{ p.href }}">{{ p.label }}</a></li>
+    {% endif %}
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 {% block main %}{% endblock %}
 <footer class="site-foot">
   <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。</p>

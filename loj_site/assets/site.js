@@ -100,6 +100,23 @@
     });
   }
 
+  // 作り直しが止まった・遅れたときの知らせ（docs/policy.md「今の版」）。
+  // ページを作った時点でまだ施行されていなかった版（data-from）のうち、日本時間の今日までに施行日が来たものを並べる
+  const pending = document.querySelector("[data-pending]");
+  if (pending) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+    const today = `${parts.year}-${parts.month}-${parts.day}`;
+    const due = [...pending.querySelectorAll("[data-from]")].filter((li) => li.dataset.from <= today);
+    for (const li of due) li.hidden = false;
+    pending.hidden = !due.length;
+    // 施行日が来たのがこのページの版だけなら、「その後に施行された改正」でなく、この版が施行されたことを見出しにする
+    if (due.length && due.every((li) => "self" in li.dataset)) {
+      for (const h of pending.querySelectorAll("[data-pending-head]")) h.hidden = h.dataset.pendingHead !== "self";
+    }
+  }
+
   // 共有: リンクをコピーする
   for (const btn of document.querySelectorAll("[data-copy]")) {
     btn.addEventListener("click", async () => {
