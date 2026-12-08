@@ -39,6 +39,16 @@
 <script>window.lojTheme.connectAll();</script>
 <main id="main" tabindex="-1">
 {% block crumbs %}{% endblock %}
+{# 作り直しが止まった・遅れたときの知らせ（docs/policy.md「今の版」）。施行日を過ぎた版があれば、site.jsが出す #}
+{% if pending %}
+<div class="notice warn" role="note" data-pending hidden><strong class="notice-head">このページは、その後に施行された改正を反映していません</strong>{{ jp(today) }}の時点で作ったページです。
+  <ul class="plain">
+    {% for p in pending %}
+    <li data-from="{{ p.date }}" hidden><a href="{{ p.href }}">{{ p.label }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 {% block main %}{% endblock %}
 <footer class="site-foot">
   <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。</p>

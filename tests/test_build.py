@@ -138,6 +138,12 @@ class HolidaySite(unittest.TestCase):
                 self.assertIn("今の条文は2026年（令和8年）12月6日時点で選んでいます。", foot)
                 self.assertIn('<a href="/base/about/">このサイトについて</a>', foot)
 
+    def test_no_pending_notice(self):
+        """まだ施行されていない版がなければ、知らせを埋め込まない。"""
+        for page in self.pages():
+            with open(page, encoding="utf-8") as f, self.subTest(page=page):
+                self.assertNotIn("data-pending", f.read())
+
     def test_report_link(self):
         """誤りを知らせるリンクは、見ていたページのURLを入れてフォームを開く（docs/policy.md「誤りの知らせ先」）。"""
         html = self.read("laws", LAW, "index.html")
@@ -263,7 +269,7 @@ class HolidaySiteLong(unittest.TestCase):
         shutil.rmtree(cls.out, ignore_errors=True)
 
     def test_toc_instead_of_text(self):
-        html = self.html
+        html = self.html[self.html.index("<h1>"):]   # 上の、施行前の版の知らせのリンクを除く
         self.assertNotIn("<h2>今の条文</h2>", html)
         order = ["<h2>目次</h2>", 'class="unit-toc"', '<details class="fold"><summary>附則</summary>',
                  'href="/base/laws/19480720-law-178/v/', "<h2>改正の年表</h2>"]
@@ -276,6 +282,34 @@ class HolidaySiteLong(unittest.TestCase):
         self.assertLess(notice, html.index("<h2>目次</h2>"))
         self.assertIn('href="/base/laws/19480720-law-178/amendments/20180620-law-57/"', html[notice:notice + 400])
         self.assertIn('<span class="chip">施行前</span>', html)
+
+    def read(self, *parts: str) -> str:
+        with open(os.path.join(self.out, *parts), encoding="utf-8") as f:
+            return f.read()
+
+    def test_pending_notice(self):
+        """今日で中身が変わるページに、まだ施行されていない版を、隠した知らせとして埋め込む（docs/policy.md「今の版」）。"""
+        law = model.load_law(ROOT, LAW, b.load_registry(ROOT), None, dt.date(2019, 6, 1))
+        rev = law.future(dt.date(2019, 6, 1))[0]
+        pages = [("laws", LAW, "index.html"), ("index.html",), ("laws", LAW, "v", rev.id, "index.html"),
+                 ("laws", LAW, "text", law.current.units()[0].id, "index.html"),
+                 ("laws", LAW, "v", law.current.id, "text", law.current.units()[0].id, "index.html")]
+        for parts in pages:
+            html = self.read(*parts)
+            with self.subTest(page="/".join(parts)):
+                block = html[html.index("data-pending hidden"):]
+                block = block[:block.index("</div>")]
+                self.assertIn("2019年（令和元年）6月1日の時点で作ったページです。", block)
+                self.assertIn(f'<li data-from="2020-01-01" hidden><a href="/base/laws/{LAW}/v/{rev.id}/">'
+                              f"国民の祝日に関する法律の2020年（令和2年）1月1日施行の版</a></li>", block)
+                # 本文より前に出す
+                self.assertLess(html.index("data-pending"), html.index("<h1>"))
+        # 今日で中身の変わらないページには出さない
+        amendment = rev.relation["from"]["id"]
+        for parts in [("laws", LAW, "amendments", amendment, "index.html"), ("laws", LAW, "at", "index.html"),
+                      ("about", "index.html")]:
+            with self.subTest(page="/".join(parts)):
+                self.assertNotIn("data-pending", self.read(*parts))
 
     def test_current_revision_not_folded(self):
         """畳まずに見せる数（ここでは1）を施行前の版が埋めても、今の版は畳まない。"""

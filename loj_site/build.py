@@ -94,6 +94,18 @@ class Site:
             f.write(text)
 
 
+def pending_revs(site: Site, laws: list[model.Law]) -> list[dict]:
+    """まだ施行されていない版を、施行日の順に。
+
+    サイトの作り直しが止まったり遅れたりして、ページを作った後にこれらの版の施行日が来たら、
+    ページは古い版を今の条文として示したままになる。site.jsが日本時間の今日と比べて、知らせの帯を出す。
+    """
+    out = [{"date": r.date, "label": f"{law.title}の{dates.jp(r.date)}施行の版",
+            "href": site.cfg.url("laws", law.rid, "v", r.id)}
+           for law in laws for r in law.future(site.today)]
+    return sorted(out, key=lambda p: p["date"])
+
+
 def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     base = ["laws", law.rid]
     idx = law.confirmed and bool(law.revs)  # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる
@@ -103,12 +115,14 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     ctx = dict(law=law, cur=cur, registry=registry, amending_label=lambda r: model.amending_label(r, registry),
                link_cur=lambda i: url(*base, "text", i),
                link_rev=lambda rev: (lambda i: url(*base, "v", rev.id, "text", i)))
+    # 今日の日付で中身が変わるページ（法令・条・版）に埋め込む、まだ施行されていない版（docs/policy.md「今の版」）
+    pending = pending_revs(site, [law])
 
     # 法令ページ
     revs = list(reversed(law.revs))         # 新しい順
     # 施行前の版が多くても、今の版までは畳まずに見せる
     cut = max(RECENT_REVISIONS, next((i + 1 for i, r in enumerate(revs) if cur and r.id == cur.id), 0))
-    site.page("law.html", base, idx, **ctx, preview=model.preview, future=law.future(site.today),
+    site.page("law.html", base, idx, **ctx, pending=pending, preview=model.preview, future=law.future(site.today),
               recent=revs[:cut], older=revs[cut:],
               full=bool(cur) and sum(len(u.node.plain()) for u in cur.units()) < FULL_TEXT_LIMIT)
 
@@ -117,13 +131,13 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
         units = cur.units()
         for i, unit in enumerate(units):
             hist = model.unit_history(law, unit.id)
-            site.page("unit.html", base + ["text", unit.id], idx, **ctx, rev=cur, unit=unit, fixed=False,
+            site.page("unit.html", base + ["text", unit.id], idx, **ctx, pending=pending, rev=cur, unit=unit, fixed=False,
                       prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
                       history=hist, here_id=model.here_in(hist, cur))
 
     # 版ページと、版の中の条。施行日の確定しない版も、ここにだけ出す（docs/policy.md「施行日の確定しない版」）
     for rev in law.revs + law.undated:
-        site.page("version.html", base + ["v", rev.id], False, **ctx, rev=rev,
+        site.page("version.html", base + ["v", rev.id], False, **ctx, pending=pending, rev=rev,
                   text_sources=law.source_refs((rev.data.get("text") or {}).get("sources")))
         units = rev.units()
         for i, unit in enumerate(units):
@@ -133,7 +147,7 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
                 same = "absent" if cu is None else "same" if cu.node.plain() == unit.node.plain() else "different"
             # 条の変遷は施行日の順に並べるので、施行日の確定しない版の条には出さない
             hist = [] if rev.undated else model.unit_history(law, unit.id)
-            site.page("unit.html", base + ["v", rev.id, "text", unit.id], False, **ctx, rev=rev, unit=unit,
+            site.page("unit.html", base + ["v", rev.id, "text", unit.id], False, **ctx, pending=pending, rev=rev, unit=unit,
                       fixed=True, same=same,
                       prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
                       history=hist, here_id=None if rev.undated else model.here_in(hist, rev))
@@ -182,7 +196,7 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
     for law in laws:
         build_law(site, law, registry)
     build_amending_laws(site, laws, registry)
-    site.page("home.html", [], True, laws=laws)
+    site.page("home.html", [], True, laws=laws, pending=pending_revs(site, laws))
     site.page("about.html", ["about"], True)
 
     for name in ("site.css", "site.js"):
