@@ -67,6 +67,7 @@ jobs:
         env:
           LOJ_HOLIDAY_REPO: 19480720-law-178
           LOJ_ROOT: .
+          LOJ_REQUIRE_BROWSER: '1'
         run: python -m unittest discover -s tests -v
       - name: Build
         run: python -m loj_site.build --root . --out dist
