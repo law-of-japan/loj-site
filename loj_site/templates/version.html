@@ -47,7 +47,8 @@
   {{ m.document(rev.docs, link=link_rev(rev)) }}
 </div>
 
-{% if rev.relation %}
+{# 改正ページは施行日の順の前の版と比べるので、施行日の確定しない版には作らない。リンクも出さない #}
+{% if rev.relation and not rev.undated %}
 <p class="more">この版を作った改正: <a href="{{ u('laws', law.rid, 'amendments', rev.relation['from']['id']) }}">{{ amending_label(rev.relation) }}</a></p>
 {% endif %}
 

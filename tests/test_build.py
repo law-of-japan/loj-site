@@ -325,7 +325,14 @@ record:
   id: {cls.RID}
   label: 民法
 sources: []
-relations: []
+relations:
+- id: rel-amend
+  kind: amends
+  from:
+    id: 18980621-law-9
+    label: 明治三十一年法律第九号
+  to:
+    id: {cls.RID}
 revisions:
 - id: 7m3x9k2t
   label: 制定時
@@ -333,6 +340,16 @@ revisions:
   effective:
     state: unknown
     reason: 施行期日を定める勅令と未照合
+  text:
+    status: complete
+  status: active
+- id: a1mend00
+  label: 改正後
+  basedOn: 7m3x9k2t
+  basis:
+  - relation: rel-amend
+  effective:
+    state: unknown
   text:
     status: complete
   status: active
@@ -345,7 +362,19 @@ revisions:
 coverage:
   state: confirmed
 """)
-        vdir = os.path.join(cls.root, cls.RID, "versions", "7m3x9k2t")
+        for rev_id in ("7m3x9k2t", "a1mend00"):
+            cls.write_version(rev_id)
+        os.makedirs(os.path.join(cls.root, "loj-registry", "records"))
+        with open(os.path.join(cls.root, "loj-registry", "records", f"{cls.RID}.yaml"), "w", encoding="utf-8") as f:
+            f.write(f"schemaVersion: loj-registry/v1alpha1\nid: {cls.RID}\nlabel: 民法（明治二十九年法律第八十九号）\n")
+        cfg = b.Config("https://example.org", "/base", "テスト", [cls.RID])
+        b.build(cls.root, cls.out, cfg, dt.date(2026, 12, 6))
+        with open(os.path.join(cls.out, "laws", cls.RID, "index.html"), encoding="utf-8") as f:
+            cls.html = f.read()
+
+    @classmethod
+    def write_version(cls, rev_id: str):
+        vdir = os.path.join(cls.root, cls.RID, "versions", rev_id)
         os.makedirs(vdir)
         with open(os.path.join(vdir, "law.yaml"), "w", encoding="utf-8") as f:
             f.write(f"""schemaVersion: loj/v1alpha2
@@ -368,13 +397,6 @@ documents:
 外國人ハ法令又ハ條約ニ禁止アル場合ヲ除ク外私權ヲ享有ス
 <!-- loj:end-paragraph -->
 """)
-        os.makedirs(os.path.join(cls.root, "loj-registry", "records"))
-        with open(os.path.join(cls.root, "loj-registry", "records", f"{cls.RID}.yaml"), "w", encoding="utf-8") as f:
-            f.write(f"schemaVersion: loj-registry/v1alpha1\nid: {cls.RID}\nlabel: 民法（明治二十九年法律第八十九号）\n")
-        cfg = b.Config("https://example.org", "/base", "テスト", [cls.RID])
-        b.build(cls.root, cls.out, cfg, dt.date(2026, 12, 6))
-        with open(os.path.join(cls.out, "laws", cls.RID, "index.html"), encoding="utf-8") as f:
-            cls.html = f.read()
 
     @classmethod
     def tearDownClass(cls):
@@ -442,6 +464,15 @@ documents:
         self.assertNotIn("今の条文のリンクをコピー", html)
         self.assertIn("この版に固定したリンクをコピー", html)
         self.assertNotIn(f"/laws/{self.RID}/text/", html)
+
+    def test_undated_amended_revision_has_no_amendment_page(self):
+        """改正法による版でも、施行日が確定しなければ改正ページを作らず、版ページからリンクしない。"""
+        html = self.read("v", "a1mend00")
+        self.assertIn("施行日を確かめていない版（明治三十一年法律第九号による改正後）", html)
+        self.assertNotIn("この版を作った改正", html)
+        self.assertNotIn("/amendments/", html)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "amendments")))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", "18980621-law-9")))
 
     def test_undated_pages_not_in_sitemap(self):
         self.assertNotIn("7m3x9k2t", self.read_sitemap())
