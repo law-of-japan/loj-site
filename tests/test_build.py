@@ -307,7 +307,10 @@ class LawDescriptionWithoutCurrent(unittest.TestCase):
 
 
 class UndatedLawSite(unittest.TestCase):
-    """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。"""
+    """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。
+
+    制定時の版（`7m3x9k2t`）は本文があり、版ページにだけ出す。`n0text00`は本文がなく、どこにも出さない。
+    """
 
     RID = "18960427-law-89"
 
@@ -330,9 +333,40 @@ revisions:
   effective:
     state: unknown
     reason: 施行期日を定める勅令と未照合
+  text:
+    status: complete
+  status: active
+- id: n0text00
+  label: 本文なし
+  origin: enactment
+  effective:
+    state: unknown
   status: active
 coverage:
   state: confirmed
+""")
+        vdir = os.path.join(cls.root, cls.RID, "versions", "7m3x9k2t")
+        os.makedirs(vdir)
+        with open(os.path.join(vdir, "law.yaml"), "w", encoding="utf-8") as f:
+            f.write(f"""schemaVersion: loj/v1alpha2
+law:
+  id: {cls.RID}
+  title: 民法
+documents:
+- path: main.md
+  parent: main
+""")
+        with open(os.path.join(vdir, "main.md"), "w", encoding="utf-8") as f:
+            f.write("""# 第一編　總則
+## 第一章　人
+#### 第一條
+<!-- loj:paragraph number=1 -->
+私權ノ享有ハ出生ニ始マル
+<!-- loj:end-paragraph -->
+#### 第二條
+<!-- loj:paragraph number=1 -->
+外國人ハ法令又ハ條約ニ禁止アル場合ヲ除ク外私權ヲ享有ス
+<!-- loj:end-paragraph -->
 """)
         os.makedirs(os.path.join(cls.root, "loj-registry", "records"))
         with open(os.path.join(cls.root, "loj-registry", "records", f"{cls.RID}.yaml"), "w", encoding="utf-8") as f:
@@ -351,9 +385,13 @@ coverage:
         self.assertIn("<title>民法（明治二十九年法律第八十九号）", self.html)
         self.assertIn('<p class="sub">明治二十九年法律第八十九号</p>', self.html)
 
+    def read(self, *parts: str) -> str:
+        with open(os.path.join(self.out, "laws", self.RID, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
     def test_no_revision_notice(self):
-        self.assertIn("条文をまだ載せていない", self.html)
-        self.assertIn('<meta name="description" content="民法（明治二十九年法律第八十九号）。条文はまだ載せていません。">', self.html)
+        self.assertIn("今の条文はまだ載せていない", self.html)
+        self.assertIn('<meta name="description" content="民法（明治二十九年法律第八十九号）。今の条文はまだ載せていません。">', self.html)
         self.assertNotIn("今の条文まで揃っていない", self.html)
         self.assertNotIn("<h2>改正の年表</h2>", self.html)
         self.assertNotIn("原文の題名", self.html)
@@ -372,6 +410,54 @@ coverage:
         self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "at")))
         self.assertNotIn(f'href="/base/laws/{self.RID}/at/"', self.html)
 
+    def test_law_page_links_undated_revision(self):
+        """法令ページには、施行日を確かめていない版へのリンクだけを置き、本文や目次は置かない。"""
+        self.assertIn("<dt>施行日を確かめていない版</dt>", self.html)
+        self.assertIn(f'<a href="/base/laws/{self.RID}/v/7m3x9k2t/">制定時の全文</a>', self.html)
+        self.assertNotIn("私權ノ享有", self.html)
+        self.assertNotIn("<h2>目次</h2>", self.html)
+        self.assertNotIn("n0text00", self.html)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "text")))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "v", "n0text00")))
+
+    def test_undated_version_page(self):
+        html = self.read("v", "7m3x9k2t")
+        self.assertIn("<title>民法（施行日を確かめていない版） | テスト</title>", html)
+        self.assertIn("施行日を確かめていない版（制定時）", html)
+        self.assertIn("<strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。", html)
+        self.assertIn("<dd>確定していない（施行期日を定める勅令と未照合）</dd>", html)
+        self.assertIn("私權ノ享有ハ出生ニ始マル", html)
+        self.assertIn('<meta name="robots" content="noindex">', html)
+        self.assertNotIn("今の条文のリンクをコピー", html)
+        self.assertNotIn('aria-label="前後の版"', html)
+        self.assertNotIn("今の条文を見る", html)
+
+    def test_undated_unit_page(self):
+        html = self.read("v", "7m3x9k2t", "text", "main", "article", "1")
+        self.assertIn("<title>第一條 民法（施行日を確かめていない版） | テスト</title>", html)
+        self.assertIn('<meta name="description" content="施行日を確かめていない版。私權ノ享有ハ出生ニ始マル">', html)
+        self.assertIn("<strong>施行日を確かめていない版です。</strong>", html)
+        self.assertIn('<meta name="robots" content="noindex">', html)
+        self.assertNotIn("の変遷</h2>", html)
+        self.assertNotIn("今の条文のリンクをコピー", html)
+        self.assertIn("この版に固定したリンクをコピー", html)
+        self.assertNotIn(f"/laws/{self.RID}/text/", html)
+
+    def test_undated_pages_not_in_sitemap(self):
+        self.assertNotIn("7m3x9k2t", self.read_sitemap())
+
+    def test_internal_links_resolve(self):
+        broken = []
+        for d, _, files in os.walk(self.out):
+            for name in (f for f in files if f.endswith(".html")):
+                page = os.path.join(d, name)
+                with open(page, encoding="utf-8") as f:
+                    html = f.read()
+                for href in re.findall(r'(?:href|src)="(/base/[^"#?]*)', html):
+                    target = os.path.join(self.out, *href[len("/base/"):].split("/"))
+                    if not (os.path.isfile(target) or os.path.isfile(os.path.join(target, "index.html"))):
+                        broken.append((os.path.relpath(page, self.out), href))
+        self.assertEqual(broken, [])
 
 if __name__ == "__main__":
     unittest.main()

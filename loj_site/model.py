@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 import yaml
 
 from . import changes as ch
+from . import dates
 from . import history as hi
 from .document import Document, Node, read_version, unit_label
 
@@ -54,7 +55,7 @@ class Rev:
     law: dict
     docs: list[Document]
     texts: dict[str, str]              # scope（main・supplement/original等）ごとの本文。分割したファイルはつなぐ
-    index: int = 0
+    index: int = 0                     # 掲載する版（施行日の順）の中の位置。施行日の確定しない版は-1
     prev: "Rev | None" = None
     next: "Rev | None" = None
     relation: dict | None = None
@@ -69,8 +70,19 @@ class Rev:
         return self.data["id"]
 
     @property
+    def undated(self) -> bool:
+        """施行日の確定しない版か（docs/policy.md「施行日の確定しない版」）。"""
+        return not hi.is_confirmed_date(self.data.get("effective"))
+
+    @property
     def date(self) -> str:
-        return self.data["effective"]["value"]
+        """確定施行日（YYYY-MM-DD）。施行日の確定しない版では空。"""
+        return "" if self.undated else self.data["effective"]["value"]
+
+    @property
+    def when(self) -> str:
+        """版を施行日で呼ぶ名前（「{施行日}施行の版」）。施行日の確定しない版では「施行日を確かめていない版」。"""
+        return "施行日を確かめていない版" if self.undated else f"{dates.jp(self.date)}施行の版"
 
     @property
     def label(self) -> str:
@@ -117,6 +129,7 @@ class Law:
     history: dict
     revs: list[Rev]
     unlisted: list
+    undated: list[Rev]                 # 施行日の確定しない、本文のある版。版ページにだけ出す
     current: Rev | None
     repo_url: str
     commit: str | None
@@ -211,23 +224,27 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
     relations = {r["id"]: r for r in history.get("relations", [])}
     notes = load_notes(notes_root, rid)
 
-    revs: list[Rev] = []
-    for i, data in enumerate(plan.listed):
+    def load_rev(data: dict, index: int) -> Rev:
         vdir = os.path.join(repo, "versions", data["id"])
         law = load_yaml(os.path.join(vdir, "law.yaml"))
 
-        def read(path, vdir=vdir):
+        def read(path):
             with open(os.path.join(vdir, path), encoding="utf-8") as f:
                 return f.read()
 
         texts: dict[str, str] = {}
         for d in law.get("documents", []):
             texts[d["parent"]] = texts.get(d["parent"], "") + read(d["path"])
-        rev = Rev(data, law, read_version(law, read), texts, index=i)
+        rev = Rev(data, law, read_version(law, read), texts, index=index)
         basis = data.get("basis") or []
         if basis:
             rev.relation = relations.get(basis[0].get("relation"))
         rev.name = revision_name(rev, registry)
+        return rev
+
+    revs: list[Rev] = []
+    for i, data in enumerate(plan.listed):
+        rev = load_rev(data, i)
         if revs:
             rev.prev, revs[-1].next = revs[-1], rev
         revs.append(rev)
@@ -255,6 +272,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
     current = hi.current(plan, today)
     return Law(
         rid=rid, root=repo, record=record, history=history, revs=revs, unlisted=plan.unlisted,
+        undated=[load_rev(data, -1) for data in plan.undated],
         current=next((r for r in revs if current and r.id == current["id"]), None),
         repo_url=f"https://{location}", commit=(git(repo, "rev-parse", "HEAD") or "").strip() or None,
         coverage_date=coverage_confirmed_on(repo),

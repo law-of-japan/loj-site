@@ -64,6 +64,17 @@ class Plan:
     concurrent: dict[str, list[str]]           # rev -> 併存する版
     staged: dict[str, list[dict]]              # rev -> [後の施行時点のRevision]
     by_id: dict[str, dict] = field(default_factory=dict)
+    undated: list[dict] = field(default_factory=list)  # 施行日だけが確定しない、本文のある版（記録の順）
+
+
+def is_undated(r: dict) -> bool:
+    """施行日の確定しない版のうち、版ページに本文を出す版（docs/policy.md「施行日の確定しない版」）。
+
+    `status: active`で、本文があり（`text.status`が`absent`でない）、適用の条件が記録されていないもの。
+    """
+    return (r.get("status") == "active" and not is_confirmed_date(r.get("effective"))
+            and text_status(r) != "absent"
+            and (r.get("applicability") or {}).get("state") != "conditions")
 
 
 def select(history: dict) -> Plan:
@@ -74,6 +85,8 @@ def select(history: dict) -> Plan:
     3. 適用の条件が記録されている版（`applicability.state: conditions`）は含めない。
     4. 残りを確定施行日の順に並べる。同日内は`basedOn`の先後を守り、次に置ける版が
        複数ならrevision_idの順とする。
+
+    2.で除いた版のうち本文のあるもの（`is_undated`）は、`undated`に別に並べる。並べ方には入れない。
     """
     revs = history.get("revisions", [])
     by_id = {r["id"]: r for r in revs}
@@ -133,7 +146,8 @@ def select(history: dict) -> Plan:
             staged.setdefault(cur, []).append(later)
             cur = based_on_id(by_id[cur])
 
-    return Plan(ordered, unlisted, concurrent, staged, by_id)
+    undated = [r for r in revs if is_undated(r)]
+    return Plan(ordered, unlisted, concurrent, staged, by_id, undated)
 
 
 def current(plan: Plan, today: dt.date) -> dict | None:

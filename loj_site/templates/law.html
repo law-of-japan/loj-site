@@ -18,7 +18,7 @@
 </li>
 {% endmacro %}
 {% block title %}{{ law.title }}（{{ law.number }}）{% endblock %}
-{% block description %}{% if cur and law.confirmed %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。条文はまだ載せていません。{% endif %}{% endblock %}
+{% block description %}{% if cur and law.confirmed %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ載せていません。{% endif %}{% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">法令</p>
@@ -27,7 +27,7 @@
 </header>
 
 {% if not law.revs %}
-<div class="notice warn" role="note"><strong class="notice-head">条文をまだ載せていない</strong>施行日が確定しない等の理由で、この法令の版を載せていません。</div>
+<div class="notice warn" role="note"><strong class="notice-head">今の条文はまだ載せていない</strong>施行日が確定しない等の理由で、今の条文とする版がありません。</div>
 {% elif not law.confirmed %}
 <div class="notice warn" role="note"><strong class="notice-head">今の条文まで揃っていない</strong>この法令は途中の改正までしか収録していません。表示している「今の条文」は、実際の今の条文と違うことがあります。</div>
 {% endif %}
@@ -90,6 +90,9 @@
     <div><dt>原文の題名</dt><dd>{{ law.original_title }}</dd></div>
     {% endif %}
     <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed and law.revs %}（制定から今の条文までの改正をすべて収録していることを確かめた日）{% endif %}</dd></div>
+    {% if law.undated %}
+    <div><dt>施行日を確かめていない版</dt><dd>{% for r in law.undated %}<a href="{{ u('laws', law.rid, 'v', r.id) }}">{{ r.name }}の全文</a>{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>
+    {% endif %}
     {% if law.revs %}
     <div><dt>引用・確認</dt><dd>{% if cur %}<a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a><br>{% endif %}<a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></dd></div>
     {% endif %}

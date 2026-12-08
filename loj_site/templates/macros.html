@@ -92,9 +92,10 @@
 </ul>
 {% endmacro %}
 
+{# `current_url`は、今の条文に当たるページがないときは`None`にし、ボタンを出さない。 #}
 {% macro share(current_url, fixed_url) %}
 <div class="share" data-share>
-  <button type="button" class="btn" data-copy="{{ current_url }}">今の条文のリンクをコピー</button>
+  {% if current_url %}<button type="button" class="btn" data-copy="{{ current_url }}">今の条文のリンクをコピー</button>{% endif %}
   {% if fixed_url %}<button type="button" class="btn" data-copy="{{ fixed_url }}">この版に固定したリンクをコピー</button>{% endif %}
   <span class="copied" role="status" aria-live="polite"></span>
 </div>
