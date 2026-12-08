@@ -119,7 +119,12 @@ class Divisions(unittest.TestCase):
             self.assertIn('<p class="division-band-trail" aria-hidden="true"></p>', html)
             self.assertIn('<button type="button" class="division-band-open" popovertarget="division-pop">'
                           '見出しへジャンプ</button>', html)
-            pop = html[html.index('<nav class="division-pop division-nav" id="division-pop" popover'):]
+            pop = html[html.index('<nav class="division-pop division-nav" id="division-pop" popover '
+                                  'aria-label="編・章・節の一覧">'):]
+            # 本則・附則の変わり目は分類を閉じる
+            self.assertIn('<div class="law-doc" data-scope="main" data-trail="">', html)
+            self.assertRegex(html, r'(<details class="fold"><summary data-trail="">附則</summary>\s*)?'
+                                   r'<div class="law-doc" data-scope="supplement/[^"]+" data-trail="">')
             self.assertIn('<a href="#main/chapter/1/section/1">第一節　目的</a>', pop[:pop.index("</nav>")])
         # 分類のない版には帯を出さない
         old = self.read(self.full, "laws", LAW, "v", "ry273we4")

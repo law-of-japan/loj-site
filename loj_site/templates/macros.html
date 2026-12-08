@@ -35,9 +35,10 @@
 {% endif %}
 {% endmacro %}
 
+{# scopeの変わり目（本則・附則・附属資料の初め）は分類を閉じる（data-trail=""）。分割した同じscopeの次のファイルでは、分類が続く #}
 {% macro document(docs, link=None, top=3) %}
 {% for d in docs %}
-<div class="law-doc" data-scope="{{ d.scope }}">
+<div class="law-doc" data-scope="{{ d.scope }}"{% if loop.first or loop.previtem.scope != d.scope %} data-trail=""{% endif %}>
   {% for n in d.children %}{{ node(n, link, top) }}{% endfor %}
 </div>
 {% endfor %}
@@ -76,7 +77,7 @@
 <div class="division-band" data-division-band hidden>
   <p class="division-band-trail" aria-hidden="true"></p>
   <button type="button" class="division-band-open" popovertarget="division-pop">見出しへジャンプ</button>
-  <nav class="division-pop division-nav" id="division-pop" popover aria-label="編・章・節">
+  <nav class="division-pop division-nav" id="division-pop" popover aria-label="編・章・節の一覧">
     {% for name, entries in nav %}
     {% if name %}<p class="division-nav-group">{{ name }}</p>{% endif %}
     {{ division_nav(entries) }}

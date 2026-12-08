@@ -47,7 +47,7 @@
   <div class="law-text">
     {% for name, docs in cur.doc_groups() %}
     {% if name %}
-    <details class="fold"><summary>{{ name }}</summary>{{ m.document(docs, link=link_cur) }}</details>
+    <details class="fold"><summary data-trail="">{{ name }}</summary>{{ m.document(docs, link=link_cur) }}</details>
     {% else %}
     {{ m.document(docs, link=link_cur) }}
     {% endif %}
