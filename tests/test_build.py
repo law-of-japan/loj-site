@@ -224,7 +224,7 @@ class HolidaySite(unittest.TestCase):
         html = self.read("laws", LAW, "index.html")
         main = html[html.index("<h1>"):]
         order = ["今の条文</span> 2020年（令和2年）1月1日施行の版", "<h2>今の条文</h2>", "自由と平和を求めて",
-                 '<details class="fold"><summary>附則</summary>', "<h2>改正の年表</h2>",
+                 '<details class="fold"><summary data-trail="">附則</summary>', "<h2>改正の年表</h2>",
                  '<details class="fold"><summary>それより前の9件</summary>', "<h2>この法令について</h2>",
                  "収録を確認した日"]
         pos = [main.index(t) for t in order]

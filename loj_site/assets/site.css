@@ -33,7 +33,7 @@
   /* DADS: the focus indicator is always yellow and black, in every scheme */
   --focus-ring: var(--color-primitive-yellow-300); --focus-outline: var(--color-neutral-black);
 
-  --side-w: 320px; --top-h: 56px;
+  --side-w: 320px; --top-h: 56px; --band-h: 2.75rem;
   --sans: "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "YuGothic", "Meiryo", sans-serif;
   --mono: "Noto Sans Mono", "BIZ UDGothic", "Consolas", "Noto Sans Mono CJK JP", monospace;
 }
@@ -307,6 +307,33 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 .division-nav > .fold > ol { padding-left: 0.25em; }
 .division-nav li { margin: 0.35em 0; }
 .division-nav-group { margin: 1em 0 0.25em; font-weight: 700; }
+/* the band of the division being read (編・章・節), under the top bar. Shown only by site.js (it is `hidden` in the
+   HTML) and fixed, so that showing it does not move the text. The names are the headings' own text; when they do not
+   fit, the outer ones give way first and are cut with "…" by CSS (the text itself is not shortened). */
+.has-division-band { scroll-padding-top: calc(var(--top-h) + var(--band-h) + 0.5rem); }
+.division-band {
+  position: fixed; top: var(--top-h); left: 0; right: 0; z-index: 19; height: var(--band-h);
+  display: flex; align-items: center; gap: 0.75em; padding: 0 1em;
+  background: var(--paper); border-bottom: 1px solid var(--rule); font-size: var(--font-size-14);
+}
+.division-band[hidden] { display: none; }
+.division-band-trail { display: flex; flex: 1 1 auto; min-width: 0; margin: 0; white-space: nowrap; color: var(--ink); }
+.division-band-trail > span { flex: 0 100 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
+.division-band-trail > span:last-child { flex-shrink: 1; min-width: 0; font-weight: 700; }
+.division-band-trail > span + span::before { content: "›"; margin: 0 0.5em; color: var(--muted); font-weight: 400; }
+.division-band-open {
+  flex: none; margin: 0; padding: 0.3em 0.6em; font: inherit; font-weight: 700; cursor: pointer;
+  color: var(--button); background: var(--paper); border: 1px solid currentcolor; border-radius: var(--border-radius-6);
+}
+@media (hover: hover) { .division-band-open:hover { background: var(--button-hover-bg); color: var(--button-hover); } }
+.division-pop {
+  margin: calc(var(--top-h) + var(--band-h)) auto auto; width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--top-h) - var(--band-h) - 1rem); overflow: auto; padding: 0.75em 1em;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: var(--border-radius-8);
+}
+.division-pop::backdrop { background: var(--scrim); }
+.division-pop > ol { padding-left: 0.25em; }
+.division-pop a[aria-current] { font-weight: 700; }
 
 /* timelines */
 .timeline { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--rule); }
@@ -375,6 +402,7 @@ ul.plain { padding-left: 1.25em; }
 @media (max-width: 640px) {
   main { padding: 1em 0.9em 4em; }
   .topbar { gap: 0.6em; padding: 0 0.75em; }
+  .division-band { gap: 0.5em; padding: 0 0.75em; }
   .page-head h1 { font-size: var(--font-size-28); }
   .law-text { padding: 1em 1.1em; font-size: var(--font-size-16); }
   .facts > div { grid-template-columns: 1fr; gap: 0.1em; }
@@ -393,6 +421,6 @@ ul.plain { padding-left: 1.25em; }
   .law-table td:nth-child(2) { display: inline; margin-left: 0.75em; }
 }
 @media print {
-  .topbar, .share, .pager, .skip, .theme { display: none; }
+  .topbar, .share, .pager, .skip, .theme, .division-band { display: none; }
   .law-text { border: 0; padding: 0; }
 }
