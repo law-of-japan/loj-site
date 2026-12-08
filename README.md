@@ -42,7 +42,7 @@ python -m http.server 8000 --directory dist
 - `pages.yml`は、push・`repository_dispatch`（`sources-updated`）のほか、毎日、日本時間の00:23・01:41・03:17に作り直す。時刻を毎時0分から離し、回数を増やすのは、GitHubが定期の実行を遅らせたり飛ばしたりすることがあるためである（[docs/policy.md](docs/policy.md#今の版)）。
 - 作り直しが遅れても、施行日を過ぎた版があることは、ページの上の帯で読み手に知らせる。
 - 作り直しが失敗すると、issue「サイトの作り直しが失敗した」が立つ（開いていれば、コメントが足される）。直したら閉じる。
-- 既定のブランチへの最後のcommitから45日を過ぎると、issue「60日の動きがなく、毎日の作り直しが止まりそう」が立つ。GitHubは、公開リポジトリに60日間動きがないと、定期の実行を止めるためである。止まる前に、既定のブランチへcommitする。
+- 既定のブランチへの最後のcommitから45日を過ぎると、issue「60日の動きがなく、毎日の作り直しが止まりそう」が立つ。GitHubは、公開リポジトリに60日間動きがないと、定期の実行を止めるためである。止まる前に、既定のブランチへcommitする。issueは、commitのない間に一つだけ立つ（閉じても、次のcommitまでは立て直さない）。
 - 止まったら、次のどれかで戻す。止まったかは、Actionsの画面か`gh workflow view pages.yml`で分かる（REST APIのworkflowの`state`が`disabled_inactivity`になる）。
   - Actionsの画面で、Pagesのworkflowを選び、Enable workflowを押す。
   - `gh workflow enable pages.yml --repo law-of-japan/loj-site`

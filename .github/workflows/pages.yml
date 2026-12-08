@@ -124,8 +124,9 @@ jobs:
       - name: Open or update the issue
         run: |
           body="作り直し（${EVENT}）が失敗した: ${RUN_URL}"
-          # the open issue with exactly this title, if any (the search is by words, so the title is compared again)
-          num=$(gh issue list --state open --search "in:title ${TITLE}" --json number,title \
+          # the open issue with exactly this title, if any. Not with --search: the index splits Japanese
+          # titles into words and may lag, and a miss would open a new issue on every failed run
+          num=$(gh issue list --state open --limit 200 --json number,title \
             --jq 'map(select(.title == env.TITLE))[0].number // empty')
           if [ -n "$num" ]; then
             gh issue comment "$num" --body "$body"
@@ -158,9 +159,12 @@ jobs:
           days=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 86400 ))
           echo "last commit on the default branch: $last ($days days ago)"
           [ "$days" -ge "$WARN_DAYS" ] || exit 0
-          num=$(gh issue list --state open --search "in:title ${TITLE}" --json number,title \
-            --jq 'map(select(.title == env.TITLE))[0].number // empty')
-          [ -z "$num" ] || exit 0
+          # one issue for each stretch without commits: skip when an issue with this title was opened after
+          # the last commit, even if it has been closed (closing it without a commit does not bring it back
+          # three times a day). Titles are compared exactly, not with --search (see report-failure)
+          num=$(LAST="$last" gh issue list --state all --limit 200 --json number,title,createdAt \
+            --jq 'map(select(.title == env.TITLE and .createdAt > env.LAST))[0].number // empty')
+          [ -z "$num" ] || { echo "already reported in #$num"; exit 0; }
           printf '%s\n\n%s\n' \
             "既定のブランチへの最後のcommitは${last}（${days}日前）。" \
             "公開リポジトリでは、60日間動きがないと、GitHubは毎日の作り直し（pages.ymlのschedule）を止める。止まる前に、既定のブランチへcommitする。止まったときの戻し方は、READMEの「毎日の作り直し」にある。" \
