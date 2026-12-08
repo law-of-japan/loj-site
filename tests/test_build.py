@@ -306,6 +306,40 @@ class LawDescriptionWithoutCurrent(unittest.TestCase):
         self.assertNotIn("今の条文", self.build(dt.date(1948, 1, 1)))
 
 
+def write_fixture(root: str, rid: str, history: str, rev_ids: list[str]):
+    """手元のcheckoutによらない、民法の形の正本（履歴マニフェスト・版・登録台帳）を作る。"""
+    os.makedirs(os.path.join(root, rid))
+    with open(os.path.join(root, rid, "history.yaml"), "w", encoding="utf-8") as f:
+        f.write(history)
+    for rev_id in rev_ids:
+        vdir = os.path.join(root, rid, "versions", rev_id)
+        os.makedirs(vdir)
+        with open(os.path.join(vdir, "law.yaml"), "w", encoding="utf-8") as f:
+            f.write(f"""schemaVersion: loj/v1alpha2
+law:
+  id: {rid}
+  title: 民法
+documents:
+- path: main.md
+  parent: main
+""")
+        with open(os.path.join(vdir, "main.md"), "w", encoding="utf-8") as f:
+            f.write("""# 第一編　總則
+## 第一章　人
+#### 第一條
+<!-- loj:paragraph number=1 -->
+私權ノ享有ハ出生ニ始マル
+<!-- loj:end-paragraph -->
+#### 第二條
+<!-- loj:paragraph number=1 -->
+外國人ハ法令又ハ條約ニ禁止アル場合ヲ除ク外私權ヲ享有ス
+<!-- loj:end-paragraph -->
+""")
+    os.makedirs(os.path.join(root, "loj-registry", "records"))
+    with open(os.path.join(root, "loj-registry", "records", f"{rid}.yaml"), "w", encoding="utf-8") as f:
+        f.write(f"schemaVersion: loj-registry/v1alpha1\nid: {rid}\nlabel: 民法（明治二十九年法律第八十九号）\n")
+
+
 class UndatedLawSite(unittest.TestCase):
     """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。
 
@@ -318,9 +352,7 @@ class UndatedLawSite(unittest.TestCase):
     def setUpClass(cls):
         cls.root = tempfile.mkdtemp(prefix="loj-root-")
         cls.out = tempfile.mkdtemp(prefix="loj-site-")
-        os.makedirs(os.path.join(cls.root, cls.RID))
-        with open(os.path.join(cls.root, cls.RID, "history.yaml"), "w", encoding="utf-8") as f:
-            f.write(f"""schemaVersion: loj-history/v1alpha1
+        write_fixture(cls.root, cls.RID, f"""schemaVersion: loj-history/v1alpha1
 record:
   id: {cls.RID}
   label: 民法
@@ -361,42 +393,11 @@ revisions:
   status: active
 coverage:
   state: confirmed
-""")
-        for rev_id in ("7m3x9k2t", "a1mend00"):
-            cls.write_version(rev_id)
-        os.makedirs(os.path.join(cls.root, "loj-registry", "records"))
-        with open(os.path.join(cls.root, "loj-registry", "records", f"{cls.RID}.yaml"), "w", encoding="utf-8") as f:
-            f.write(f"schemaVersion: loj-registry/v1alpha1\nid: {cls.RID}\nlabel: 民法（明治二十九年法律第八十九号）\n")
+""", ["7m3x9k2t", "a1mend00"])
         cfg = b.Config("https://example.org", "/base", "テスト", [cls.RID])
         b.build(cls.root, cls.out, cfg, dt.date(2026, 12, 6))
         with open(os.path.join(cls.out, "laws", cls.RID, "index.html"), encoding="utf-8") as f:
             cls.html = f.read()
-
-    @classmethod
-    def write_version(cls, rev_id: str):
-        vdir = os.path.join(cls.root, cls.RID, "versions", rev_id)
-        os.makedirs(vdir)
-        with open(os.path.join(vdir, "law.yaml"), "w", encoding="utf-8") as f:
-            f.write(f"""schemaVersion: loj/v1alpha2
-law:
-  id: {cls.RID}
-  title: 民法
-documents:
-- path: main.md
-  parent: main
-""")
-        with open(os.path.join(vdir, "main.md"), "w", encoding="utf-8") as f:
-            f.write("""# 第一編　總則
-## 第一章　人
-#### 第一條
-<!-- loj:paragraph number=1 -->
-私權ノ享有ハ出生ニ始マル
-<!-- loj:end-paragraph -->
-#### 第二條
-<!-- loj:paragraph number=1 -->
-外國人ハ法令又ハ條約ニ禁止アル場合ヲ除ク外私權ヲ享有ス
-<!-- loj:end-paragraph -->
-""")
 
     @classmethod
     def tearDownClass(cls):
@@ -478,17 +479,174 @@ documents:
         self.assertNotIn("7m3x9k2t", self.read_sitemap())
 
     def test_internal_links_resolve(self):
-        broken = []
-        for d, _, files in os.walk(self.out):
-            for name in (f for f in files if f.endswith(".html")):
-                page = os.path.join(d, name)
-                with open(page, encoding="utf-8") as f:
-                    html = f.read()
-                for href in re.findall(r'(?:href|src)="(/base/[^"#?]*)', html):
-                    target = os.path.join(self.out, *href[len("/base/"):].split("/"))
-                    if not (os.path.isfile(target) or os.path.isfile(os.path.join(target, "index.html"))):
-                        broken.append((os.path.relpath(page, self.out), href))
-        self.assertEqual(broken, [])
+        self.assertEqual(broken_links(self.out), [])
+
+
+def broken_links(out: str) -> list[tuple[str, str]]:
+    """`/base/`で始まるサイト内のリンクのうち、行き先のページがないもの。"""
+    broken = []
+    for d, _, files in os.walk(out):
+        for name in (f for f in files if f.endswith(".html")):
+            page = os.path.join(d, name)
+            with open(page, encoding="utf-8") as f:
+                html = f.read()
+            for href in re.findall(r'(?:href|src)="(/base/[^"#?]*)', html):
+                target = os.path.join(out, *href[len("/base/"):].split("/"))
+                if not (os.path.isfile(target) or os.path.isfile(os.path.join(target, "index.html"))):
+                    broken.append((os.path.relpath(page, out), href))
+    return broken
+
+
+class UnconfirmedLawSite(unittest.TestCase):
+    """収録を確認していない法令。施行日の確定した版があっても、どれも今の条文としない（docs/policy.md「収録を確認していない法令」）。
+
+    `7m3x9k2t`（制定）と`a1mend00`は施行済み、`f2ture00`はまだ施行されていない。
+    """
+
+    RID = "18960427-law-89"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp(prefix="loj-root-")
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        write_fixture(cls.root, cls.RID, f"""schemaVersion: loj-history/v1alpha1
+record:
+  id: {cls.RID}
+  label: 民法
+sources: []
+relations:
+- id: rel-amend
+  kind: amends
+  from:
+    id: 18990101-law-1
+    label: 明治三十二年法律第一号
+  to:
+    id: {cls.RID}
+  items:
+  - id: i1
+    scope:
+      text: 第一條を改める。
+- id: rel-future
+  kind: amends
+  from:
+    id: 20291201-law-1
+    label: 令和十一年法律第一号
+  to:
+    id: {cls.RID}
+  items:
+  - id: i1
+    scope:
+      text: 第一條を改める。
+revisions:
+- id: 7m3x9k2t
+  label: 制定時
+  origin: enactment
+  effective:
+    state: date
+    precision: day
+    value: '1898-07-16'
+  text:
+    status: complete
+  status: active
+- id: a1mend00
+  label: 改正後
+  basedOn: 7m3x9k2t
+  basis:
+  - relation: rel-amend
+  effective:
+    state: date
+    precision: day
+    value: '1900-01-01'
+  text:
+    status: complete
+  status: active
+- id: f2ture00
+  label: 施行前の改正後
+  basedOn: a1mend00
+  basis:
+  - relation: rel-future
+  effective:
+    state: date
+    precision: day
+    value: '2030-01-01'
+  text:
+    status: complete
+  status: active
+coverage:
+  state: unconfirmed
+  knownGaps:
+  - text: 明治三十三年以後の改正は未収録
+""", ["7m3x9k2t", "a1mend00", "f2ture00"])
+        cfg = b.Config("https://example.org", "/base", "テスト", [cls.RID])
+        cls.laws, cls.site = b.build(cls.root, cls.out, cfg, dt.date(2026, 12, 6))
+        cls.html = cls.read("")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+        shutil.rmtree(cls.out, ignore_errors=True)
+
+    @classmethod
+    def read(cls, *parts: str) -> str:
+        with open(os.path.join(cls.out, "laws", cls.RID, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_no_current_revision(self):
+        law = self.laws[0]
+        self.assertEqual(law.latest.id, "a1mend00")
+        self.assertIsNone(law.current)
+        self.assertEqual(law.original_title, "民法")
+
+    def test_law_page_has_no_current_text(self):
+        self.assertIn('<strong class="notice-head">今の条文は載せていない</strong>', self.html)
+        self.assertNotIn('class="current-line"', self.html)
+        self.assertNotIn('<span class="chip">今の条文</span>', self.html)
+        self.assertNotIn("<h2>今の条文</h2>", self.html)
+        self.assertNotIn("<h2>目次</h2>", self.html)
+        self.assertNotIn("私權ノ享有", self.html)
+        self.assertNotIn("今の条文の全文", self.html)
+        self.assertIn('<meta name="description" content="民法（明治二十九年法律第八十九号）と、収録している改正の移り変わりです。">',
+                      self.html)
+
+    def test_law_page_links_every_revision(self):
+        for rev_id in ("7m3x9k2t", "a1mend00", "f2ture00"):
+            self.assertIn(f'href="/base/laws/{self.RID}/v/{rev_id}/"', self.html)
+        self.assertIn(f'href="/base/laws/{self.RID}/at/"', self.html)
+        self.assertIn("に施行される改正があります", self.html)
+
+    def test_no_current_unit_pages(self):
+        self.assertFalse(os.path.exists(os.path.join(self.out, "laws", self.RID, "text")))
+
+    def test_version_bands(self):
+        self.assertIn("<strong>今の条文か分かりません。</strong>この法令は途中の改正までしか収録していません。",
+                      self.read("v", "a1mend00"))
+        old = self.read("v", "7m3x9k2t")
+        self.assertIn("<strong>今の条文ではありません。</strong>", old)
+        self.assertIn("に施行された版です。", old)
+        self.assertNotIn("前日まで", old)
+        self.assertNotIn("今の条文を見る", old)
+        self.assertIn("<strong>まだ施行されていない版です。</strong>", self.read("v", "f2ture00"))
+        for rev_id in ("7m3x9k2t", "a1mend00", "f2ture00"):
+            self.assertNotIn("今の条文の版です", self.read("v", rev_id))
+
+    def test_unit_band(self):
+        for rev_id in ("7m3x9k2t", "a1mend00", "f2ture00"):
+            html = self.read("v", rev_id, "text", "main", "article", "1")
+            self.assertIn("<strong>今の条文と同じか分かりません。</strong>", html)
+            self.assertNotIn("今の条文と同じです", html)
+            self.assertNotIn("今の条文のリンクをコピー", html)
+            self.assertNotIn(f"/laws/{self.RID}/text/", html)
+
+    def test_home_page(self):
+        with open(os.path.join(self.out, "index.html"), encoding="utf-8") as f:
+            self.assertNotIn("今の条文:", f.read())
+
+    def test_not_in_sitemap(self):
+        self.assertEqual([u for u in self.site.sitemap if f"/laws/{self.RID}/" in u], [])
+
+    def test_internal_links_resolve(self):
+        self.assertEqual(broken_links(self.out), [])
+
 
 CIVIL = "18960427-law-89"
 HAVE_CIVIL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CIVIL, "loj-registry"))

@@ -18,7 +18,7 @@
 </li>
 {% endmacro %}
 {% block title %}{{ law.title }}（{{ law.number }}）{% endblock %}
-{% block description %}{% if cur and law.confirmed %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ載せていません。{% endif %}{% endblock %}
+{% block description %}{% if cur %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ載せていません。{% endif %}{% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">法令</p>
@@ -29,7 +29,7 @@
 {% if not law.revs %}
 <div class="notice warn" role="note"><strong class="notice-head">今の条文はまだ載せていない</strong>施行日が確定しない等の理由で、今の条文とする版がありません。</div>
 {% elif not law.confirmed %}
-<div class="notice warn" role="note"><strong class="notice-head">今の条文まで揃っていない</strong>この法令は途中の改正までしか収録していません。表示している「今の条文」は、実際の今の条文と違うことがあります。</div>
+<div class="notice warn" role="note"><strong class="notice-head">今の条文は載せていない</strong>途中の改正までしか収録していないため、収録した版が今の条文か分かりません。</div>
 {% endif %}
 {% for r in future %}
 <div class="notice" role="note"><strong class="notice-head">{{ jp(r.date) }}に施行される改正があります</strong>{% if r.relation %}<a href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>{% else %}{{ r.name }}{% endif %}</div>

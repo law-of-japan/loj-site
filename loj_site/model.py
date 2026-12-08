@@ -130,7 +130,7 @@ class Law:
     revs: list[Rev]
     unlisted: list
     undated: list[Rev]                 # 施行日の確定しない、本文のある版。版ページにだけ出す
-    current: Rev | None
+    latest: Rev | None                 # 収録した版のうち、今日までに施行された最後の版
     repo_url: str
     commit: str | None
     coverage_date: str | None
@@ -141,6 +141,11 @@ class Law:
         return (self.history.get("coverage") or {}).get("state") == "confirmed"
 
     @property
+    def current(self) -> Rev | None:
+        """今の条文とする版。収録を確認していない法令ではNone（docs/policy.md「収録を確認していない法令」）。"""
+        return self.latest if self.confirmed else None
+
+    @property
     def title(self) -> str:
         """表示の題名。登録台帳の`label`（今の字体）から番号の括弧書きを除いたもの。"""
         label = self.record.get("label") or ""
@@ -149,8 +154,8 @@ class Law:
 
     @property
     def original_title(self) -> str:
-        """今の版の題名（原典の字体のまま）。今の版がないときは空。"""
-        return self.current.title if self.current else ""
+        """今日までに施行された最後の版の題名（原典の字体のまま）。そうした版がないときは空。"""
+        return self.latest.title if self.latest else ""
 
     @property
     def number(self) -> str:
@@ -269,11 +274,11 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         if "reason" in note:
             rev.reason = note["reason"]
 
-    current = hi.current(plan, today)
+    latest = hi.current(plan, today)
     return Law(
         rid=rid, root=repo, record=record, history=history, revs=revs, unlisted=plan.unlisted,
         undated=[load_rev(data, -1) for data in plan.undated],
-        current=next((r for r in revs if current and r.id == current["id"]), None),
+        latest=next((r for r in revs if latest and r.id == latest["id"]), None),
         repo_url=f"https://{location}", commit=(git(repo, "rev-parse", "HEAD") or "").strip() or None,
         coverage_date=coverage_confirmed_on(repo),
         sources={s["id"]: s for s in history.get("sources", [])},

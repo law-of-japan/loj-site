@@ -17,6 +17,8 @@
 {% if fixed %}
   {% if rev.undated %}
 <div class="band diff" role="note"><strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。{% if same in ("same", "different") %}<a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文を見る</a>{% endif %}</div>
+  {% elif not law.confirmed %}
+<div class="band diff" role="note"><strong>今の条文と同じか分かりません。</strong>この法令は途中の改正までしか収録していません。</div>
   {% elif same == "same" %}
 <div class="band same" role="note"><strong>今の条文と同じです。</strong> <a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文のページ</a></div>
   {% elif same == "different" %}
