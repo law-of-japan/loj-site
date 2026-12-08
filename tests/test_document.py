@@ -211,6 +211,20 @@ class DivisionTest(unittest.TestCase):
         supp = docs[2].children[0]
         self.assertEqual((supp.title, supp.is_division, supp.depth), ("附　則", False, 0))
 
+    def test_trails(self):
+        """見出しの所から今いる分類（外側から）。分類の見出しは自分を含み、分類でない見出しは空。"""
+        docs = self.docs()
+        got = [(n.title, [h.title for h in n.trail]) for doc in docs for n in doc.children if n.kind == "heading"]
+        self.assertEqual(got, [
+            ("第一編　総則", ["第一編　総則"]),
+            ("第一章　通則", ["第一編　総則", "第一章　通則"]),
+            ("第二章　人", ["第一編　総則", "第二章　人"]),
+            ("第一節　能力", ["第一編　総則", "第二章　人", "第一節　能力"]),
+            ("第一節ノ二　住所", ["第一編　総則", "第二章　人", "第一節ノ二　住所"]),
+            ("第二編　物権", ["第二編　物権"]),
+            ("附　則", []),
+        ])
+
     def test_outline(self):
         docs = self.docs()
         units = [u for doc in docs[:2] for u in doc.units()]

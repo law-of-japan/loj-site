@@ -80,6 +80,8 @@ class Node:
     rank: int = 0                     # 分類の見出しのrank（編=1〜目=5。HEAD-02）。分類でない見出しは0
     depth: int = 0                    # 見出し・条が入っている見出しの数（分類と、附則の見出し等）
     path: tuple["Node", ...] = ()     # 条・条の外の項が属する分類の見出し（外側から）
+    trail: tuple["Node", ...] = ()    # 見出しの所から今いる分類となる見出し（外側から。分類の見出しは自分を含み、
+                                      # 分類でない見出しは空）。全文で、今読んでいる分類を示す帯に使う
 
     @property
     def is_division(self) -> bool:
@@ -220,6 +222,7 @@ def parse(md: str, scope: str, title: str, open_headings: list[Node] | None = No
                     headings.pop()
                 parent = headings[-1].id if headings and headings[-1].is_division else scope
                 node.id = f"{parent}/{word}/{node.number}"
+                node.trail = divisions() + (node,)
             else:
                 # 分類でも条でもない見出し: 附則の見出し（HEAD-03）と附属資料の見出し。本則では、形の合わない見出し
                 # （空白のない「第一章総則」、名称のない「第一章」等）は未認識の見出しで、検査（HEAD-01）を通らない

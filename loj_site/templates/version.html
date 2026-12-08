@@ -48,6 +48,7 @@
 </nav>
 {% endif %}
 
+{{ m.division_band(nav) }}
 <div class="law-text">
   <h2 class="law-title">{{ rev.title }}</h2>
   {{ m.document(rev.docs, link=link_rev(rev)) }}

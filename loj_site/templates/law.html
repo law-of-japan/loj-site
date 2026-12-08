@@ -41,6 +41,9 @@
 {% if full %}
 <section class="block">
   <h2>今の条文</h2>
+  {% set nav = [] %}
+  {% for name, units in cur.unit_groups() %}{% set entries = outline(units) %}{% if entries|selectattr('heading', 'defined')|list %}{% do nav.append((name, entries)) %}{% endif %}{% endfor %}
+  {{ m.division_band(nav) }}
   <div class="law-text">
     {% for name, docs in cur.doc_groups() %}
     {% if name %}

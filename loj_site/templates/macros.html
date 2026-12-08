@@ -11,7 +11,8 @@
 </section>
 {% elif n.kind == "heading" %}
 {% set h = hn(n, top, from_depth) %}
-{% if n.is_division %}<h{{ h }} class="division rank-{{ n.rank }}" id="{{ n.id }}">{{ n.title }}</h{{ h }}>{% else %}<h{{ h }} class="{{ 'doc-head' if n.level == 1 else 'law-heading' }}">{{ n.title }}</h{{ h }}>{% endif %}
+{# data-trail: 見出しの所から今いる分類の見出しのid（外側から）。分類でない見出しは空で、分類を閉じる（今読んでいる分類の帯） #}
+{% if n.is_division %}<h{{ h }} class="division rank-{{ n.rank }}" id="{{ n.id }}" data-trail="{{ n.trail|map(attribute='id')|join(' ') }}">{{ n.title }}</h{{ h }}>{% else %}<h{{ h }} class="{{ 'doc-head' if n.level == 1 else 'law-heading' }}" data-trail="">{{ n.title }}</h{{ h }}>{% endif %}
 {% elif n.kind == "paragraph" %}
 <div class="para" id="{{ n.id }}">
   {% if link and "/article/" not in n.id %}<a class="unit-link" href="{{ link(n.id) }}" aria-label="この項のページ">¶</a>{% endif %}
@@ -65,6 +66,24 @@
   <li><a href="#{{ e.heading.id }}">{{ e.heading.title }}</a>{% if e.children|selectattr('heading', 'defined')|list %}{{ division_nav(e.children) }}{% endif %}</li>
   {% endfor %}
 </ol>
+{% endmacro %}
+
+{# 全文で、今読んでいる分類（編・章・節等）を示す帯（docs/policy.md「編・章・節」）。`nav`は(組の名前, outlineの列)の列で、
+   分類のある組だけを入れる。帯はJavaScriptが動くときだけ出す（`hidden`はsite.jsが外す）。分類の名前の並びは支援技術に読ませない
+   （見出しの階層がすでにある）。一覧はポップオーバーで開き、開け閉めはJavaScriptに頼らない。 #}
+{% macro division_band(nav) %}
+{% if nav %}
+<div class="division-band" data-division-band hidden>
+  <p class="division-band-trail" aria-hidden="true"></p>
+  <button type="button" class="division-band-open" popovertarget="division-pop">見出しへジャンプ</button>
+  <nav class="division-pop division-nav" id="division-pop" popover aria-label="編・章・節">
+    {% for name, entries in nav %}
+    {% if name %}<p class="division-nav-group">{{ name }}</p>{% endif %}
+    {{ division_nav(entries) }}
+    {% endfor %}
+  </nav>
+</div>
+{% endif %}
 {% endmacro %}
 
 {% macro marked(parts) %}{% for text, changed in parts %}{% if changed %}<mark class="chg">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{% endmacro %}

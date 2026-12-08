@@ -95,14 +95,37 @@ class Divisions(unittest.TestCase):
             ("h4", "article-head", "第三條"),
         ])
         # 附則の見出しは分類を閉じ、附則の条・項はその中に入る
-        self.assertIn('<h3 class="doc-head">附　則</h3>', html)
+        self.assertIn('<h3 class="doc-head" data-trail="">附　則</h3>', html)
         self.assertIn('<a href="#main/chapter/2">第二章　祝日</a>', html)
 
     def test_heading_levels_in_law_page(self):
         html = self.read(self.full, "laws", LAW)
-        self.assertIn('<h3 class="division rank-2" id="main/chapter/1">第一章　総則</h3>', html)
-        self.assertIn('<h4 class="division rank-3" id="main/chapter/1/section/1">第一節　目的</h4>', html)
+        self.assertIn('<h3 class="division rank-2" id="main/chapter/1" data-trail="main/chapter/1">第一章　総則</h3>', html)
+        self.assertIn('<h4 class="division rank-3" id="main/chapter/1/section/1" '
+                      'data-trail="main/chapter/1 main/chapter/1/section/1">第一節　目的</h4>', html)
         self.assertIn('<h5 class="article-head"><a href="/base/laws/19480720-law-178/text/main/article/1/">', html)
+
+    def test_division_band(self):
+        """今読んでいる分類の帯: 見出しのdata-trailに、その所から今いる分類のidを外側から書く。帯はhiddenで出す。"""
+        for html in (self.read(self.full, "laws", LAW, "v", self.current), self.read(self.full, "laws", LAW)):
+            trails = re.findall(r'<h[2-6] class="[^"]+"(?: id="[^"]+")? data-trail="([^"]*)">([^<]+)', html)
+            self.assertEqual(trails, [
+                ("main/chapter/1", "第一章　総則"),
+                ("main/chapter/1 main/chapter/1/section/1", "第一節　目的"),
+                ("main/chapter/2", "第二章　祝日"),
+                ("", "附　則"),                    # 附則の見出しは分類を閉じる
+            ])
+            self.assertIn('<div class="division-band" data-division-band hidden>', html)
+            self.assertIn('<p class="division-band-trail" aria-hidden="true"></p>', html)
+            self.assertIn('<button type="button" class="division-band-open" popovertarget="division-pop">'
+                          '見出しへジャンプ</button>', html)
+            pop = html[html.index('<nav class="division-pop division-nav" id="division-pop" popover'):]
+            self.assertIn('<a href="#main/chapter/1/section/1">第一節　目的</a>', pop[:pop.index("</nav>")])
+        # 分類のない版には帯を出さない
+        old = self.read(self.full, "laws", LAW, "v", "ry273we4")
+        self.assertNotIn("data-division-band", old)
+        # 法令ページに目次を出すとき（全文がないとき）は帯を出さない
+        self.assertNotIn("data-division-band", self.read(self.toc, "laws", LAW))
 
     def test_breadcrumbs(self):
         law = "/base/laws/19480720-law-178/"

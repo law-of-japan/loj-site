@@ -12,6 +12,94 @@
   reveal();
   window.addEventListener("hashchange", reveal);
 
+  // 全文で、今読んでいる分類（編・章・節等）を帯に出す（docs/policy.md「編・章・節」）。
+  // どの分類にいるかは生成器が見出しのdata-trailに書く（その見出しの所から今いる分類の見出しのid。空は分類の外）。
+  // ここでは、上のバーの下を最後に過ぎた見出しを引き、そのidの見出しの文字をそのまま並べるだけにする
+  const band = document.querySelector("[data-division-band]");
+  if (band) {
+    const trail = band.querySelector(".division-band-trail");
+    let pop = band.querySelector("[popover]");
+    if (pop && !("popover" in HTMLElement.prototype)) {   // ポップオーバーのないブラウザでは、一覧のボタンを出さない
+      band.querySelector("[popovertarget]").remove();
+      pop.remove();
+      pop = null;
+    }
+    const isOpen = () => !!pop && pop.matches(":popover-open");
+    const links = pop ? [...pop.querySelectorAll("a[href^='#']")] : [];
+    const marks = [...document.querySelectorAll(".law-text [data-trail]")];
+    const root = document.documentElement;
+    const texts = [...document.querySelectorAll(".law-text")];
+    let table = [];   // [文書の上端からの位置, 見出し]。位置の順
+    let end = Infinity;   // 全文の終わりの位置。過ぎたら帯を出さない（出典等は分類の中でない）
+    let shown;        // 今出している見出し（未定はundefined、帯を出さないときはnull）
+    const measure = () => {
+      table = [];
+      for (const el of marks) {
+        if (!el.getClientRects().length) continue;   // 畳んだ<details>の中
+        table.push([el.getBoundingClientRect().top + window.scrollY, el]);
+      }
+      table.sort((a, b) => a[0] - b[0]);
+      end = Math.max(...texts.map((t) => t.getBoundingClientRect().bottom + window.scrollY));
+    };
+    // 見出しを過ぎたとみなす線: バーと帯の下（scroll-padding-topと同じ）。リンクで飛んだ先の見出しは過ぎたものとする
+    const line = () => parseFloat(getComputedStyle(root).scrollPaddingTop) + 2;
+    const show = (el) => {
+      if (el === shown) return;
+      shown = el;
+      const ids = el ? el.dataset.trail.split(" ").filter(Boolean) : [];
+      const heads = ids.map((id) => document.getElementById(id)).filter(Boolean);
+      trail.replaceChildren(...heads.map((h) => {
+        const s = document.createElement("span");
+        s.textContent = h.textContent;
+        return s;
+      }));
+      band.hidden = !heads.length;
+      if (!heads.length && isOpen()) pop.hidePopover();
+      const inner = heads.length ? "#" + heads[heads.length - 1].id : null;
+      for (const a of links) {
+        if (a.getAttribute("href") === inner) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      }
+    };
+    const update = () => {
+      const y = window.scrollY + line();
+      let lo = 0, hi = table.length;   // 位置がy以下の最後の見出しを二分探索で引く
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (table[mid][0] <= y) lo = mid + 1; else hi = mid;
+      }
+      show(lo && y < end ? table[lo - 1][1] : null);
+    };
+    let queued = false;
+    const schedule = (remeasure) => {
+      if (remeasure) table = null;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        if (!table) measure();
+        update();
+      });
+    };
+    root.classList.add("has-division-band");   // 帯の高さをscroll-padding-topに足す
+    measure();
+    update();
+    window.addEventListener("scroll", () => schedule(false), { passive: true });
+    window.addEventListener("resize", () => schedule(true));
+    // <details>の開け閉め、字の読み込み等で位置が変わったら表を作り直す
+    if ("ResizeObserver" in window) {
+      const ro = new ResizeObserver(() => schedule(true));
+      for (const t of texts) ro.observe(t);
+    }
+    document.addEventListener("toggle", () => schedule(true), true);
+    for (const a of links) a.addEventListener("click", () => { if (isOpen()) pop.hidePopover(); });
+    // 一覧を開いたら、今いる分類が見えるところまで一覧を送る
+    if (pop) pop.addEventListener("toggle", (e) => {
+      const a = e.newState === "open" && pop.querySelector("a[aria-current]");
+      if (a) pop.scrollTop = a.offsetTop - pop.clientHeight / 2;
+    });
+  }
+
   // 共有: リンクをコピーする
   for (const btn of document.querySelectorAll("[data-copy]")) {
     btn.addEventListener("click", async () => {
