@@ -79,7 +79,7 @@ class Site:
         if os.name == "nt" and ":" in rel:
             raise SystemExit(f"Windowsでは`:`を含むパスを作れない（WSLかCIで生成する）: {rel}")
         html = self.env.get_template(template).render(
-            canonical=self.cfg.abs(*parts), path=self.cfg.url(*parts), noindex=not index, **ctx)
+            canonical=self.cfg.abs(*parts), noindex=not index, **ctx)
         d = os.path.join(self.out, *rel.split("/")) if rel else self.out
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n") as f:
@@ -100,7 +100,7 @@ def pending_revs(site: Site, laws: list[model.Law]) -> list[dict]:
     サイトの作り直しが止まったり遅れたりして、ページを作った後にこれらの版の施行日が来たら、
     ページは古い版を今の条文として示したままになる。site.jsが日本時間の今日と比べて、知らせの帯を出す。
     """
-    out = [{"date": r.date, "label": f"{law.title}の{dates.jp(r.date)}施行の版",
+    out = [{"date": r.date, "rev_id": r.id, "label": f"{law.title}の{dates.jp(r.date)}施行の版",
             "href": site.cfg.url("laws", law.rid, "v", r.id)}
            for law in laws for r in law.future(site.today)]
     return sorted(out, key=lambda p: p["date"])

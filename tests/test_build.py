@@ -291,7 +291,7 @@ class HolidaySiteLong(unittest.TestCase):
         """今日で中身が変わるページに、まだ施行されていない版を、隠した知らせとして埋め込む（docs/policy.md「今の版」）。"""
         law = model.load_law(ROOT, LAW, b.load_registry(ROOT), None, dt.date(2019, 6, 1))
         rev = law.future(dt.date(2019, 6, 1))[0]
-        pages = [("laws", LAW, "index.html"), ("index.html",), ("laws", LAW, "v", rev.id, "text", rev.units()[0].id, "index.html"),
+        pages = [("laws", LAW, "index.html"), ("index.html",),
                  ("laws", LAW, "text", law.current.units()[0].id, "index.html"),
                  ("laws", LAW, "v", law.current.id, "text", law.current.units()[0].id, "index.html")]
         for parts in pages:
@@ -304,13 +304,18 @@ class HolidaySiteLong(unittest.TestCase):
                               f"国民の祝日に関する法律の2020年（令和2年）1月1日施行の版</a></li>", block)
                 # 本文より前に出す
                 self.assertLess(html.index("data-pending"), html.index("<h1>"))
-        # その版自身のページでは、自分へのリンクにしない
-        html = self.read("laws", LAW, "v", rev.id, "index.html")
-        self.assertIn('<li data-from="2020-01-01" data-self hidden>国民の祝日に関する法律の2020年（令和2年）1月1日施行の版'
-                      "（このページの版）</li>", html)
-        # 施行日が来たのが自分だけのときの見出しも持つ。ほかのページには持たない
-        self.assertIn('data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>', html)
-        self.assertNotIn('data-pending-head="self"', self.read("laws", LAW, "index.html"))
+        # その版自身の版ページと、その版の中の条では、自分へのリンクにせず、施行日が来たのが自分だけのときの見出しも持つ
+        for parts in [("laws", LAW, "v", rev.id, "index.html"),
+                      ("laws", LAW, "v", rev.id, "text", rev.units()[0].id, "index.html")]:
+            html = self.read(*parts)
+            with self.subTest(page="/".join(parts)):
+                self.assertIn('<li data-from="2020-01-01" data-self hidden>国民の祝日に関する法律の2020年（令和2年）1月1日施行の版'
+                              "（このページの版）</li>", html)
+                self.assertIn('data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>', html)
+        # ほかのページには持たない
+        for parts in pages:
+            with self.subTest(page="/".join(parts)):
+                self.assertNotIn('data-pending-head="self"', self.read(*parts))
         # 今日で中身の変わらないページには出さない
         amendment = rev.relation["from"]["id"]
         for parts in [("laws", LAW, "amendments", amendment, "index.html"), ("laws", LAW, "at", "index.html"),
