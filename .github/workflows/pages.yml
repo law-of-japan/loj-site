@@ -145,6 +145,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read   # the commits API (a job's permissions replace the workflow's, so contents is not inherited)
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
