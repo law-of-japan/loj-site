@@ -306,8 +306,11 @@ class HolidaySiteLong(unittest.TestCase):
                 self.assertLess(html.index("data-pending"), html.index("<h1>"))
         # その版自身のページでは、自分へのリンクにしない
         html = self.read("laws", LAW, "v", rev.id, "index.html")
-        self.assertIn('<li data-from="2020-01-01" hidden>国民の祝日に関する法律の2020年（令和2年）1月1日施行の版'
+        self.assertIn('<li data-from="2020-01-01" data-self hidden>国民の祝日に関する法律の2020年（令和2年）1月1日施行の版'
                       "（このページの版）</li>", html)
+        # 施行日が来たのが自分だけのときの見出しも持つ。ほかのページには持たない
+        self.assertIn('data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>', html)
+        self.assertNotIn('data-pending-head="self"', self.read("laws", LAW, "index.html"))
         # 今日で中身の変わらないページには出さない
         amendment = rev.relation["from"]["id"]
         for parts in [("laws", LAW, "amendments", amendment, "index.html"), ("laws", LAW, "at", "index.html"),

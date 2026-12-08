@@ -41,10 +41,16 @@
 {% block crumbs %}{% endblock %}
 {# 作り直しが止まった・遅れたときの知らせ（docs/policy.md「今の版」）。施行日を過ぎた版があれば、site.jsが出す #}
 {% if pending %}
-<div class="notice warn" role="note" data-pending hidden><strong class="notice-head">このページは、その後に施行された改正を反映していません</strong>{{ jp(today) }}の時点で作ったページです。
+<div class="notice warn" role="note" data-pending hidden><strong class="notice-head" data-pending-head>このページは、その後に施行された改正を反映していません</strong>
+  {%- if pending|selectattr('href', 'equalto', path)|list %}<strong class="notice-head" data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>{% endif -%}
+  {{ jp(today) }}の時点で作ったページです。
   <ul class="plain">
     {% for p in pending %}
-    <li data-from="{{ p.date }}" hidden>{% if p.href == path %}{{ p.label }}（このページの版）{% else %}<a href="{{ p.href }}">{{ p.label }}</a>{% endif %}</li>
+    {% if p.href == path %}
+    <li data-from="{{ p.date }}" data-self hidden>{{ p.label }}（このページの版）</li>
+    {% else %}
+    <li data-from="{{ p.date }}" hidden><a href="{{ p.href }}">{{ p.label }}</a></li>
+    {% endif %}
     {% endfor %}
   </ul>
 </div>

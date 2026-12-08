@@ -108,11 +108,12 @@
       timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
     }).formatToParts(new Date()).map((p) => [p.type, p.value]));
     const today = `${parts.year}-${parts.month}-${parts.day}`;
-    for (const li of pending.querySelectorAll("[data-from]")) {
-      if (li.dataset.from <= today) {
-        li.hidden = false;
-        pending.hidden = false;
-      }
+    const due = [...pending.querySelectorAll("[data-from]")].filter((li) => li.dataset.from <= today);
+    for (const li of due) li.hidden = false;
+    pending.hidden = !due.length;
+    // 施行日が来たのがこのページの版だけなら、「その後に施行された改正」でなく、この版が施行されたことを見出しにする
+    if (due.length && due.every((li) => "self" in li.dataset)) {
+      for (const h of pending.querySelectorAll("[data-pending-head]")) h.hidden = h.dataset.pendingHead !== "self";
     }
   }
 
