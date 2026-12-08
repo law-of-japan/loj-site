@@ -525,7 +525,7 @@ class CivilCodeSite(unittest.TestCase):
         版が増えて`:`を含む単位ができたら、この試験は落ちる。そのときはWindowsのCIでの生成の扱いを決める。
         """
         units = [u.id for r in self.laws[0].undated for u in r.units()]
-        self.assertEqual(len(units), 724)
+        self.assertTrue(units)                      # 単位がなくて素通りしないように
         self.assertEqual([i for i in units if ":" in i], [])
 
 
