@@ -36,6 +36,23 @@ class Select(unittest.TestCase):
         self.assertEqual([r["id"] for r in plan.listed], ["a"])
         self.assertEqual([r["id"] for r, _ in plan.unlisted], ["x", "y", "z"])
 
+    def test_undated_revisions(self):
+        """施行日だけが確定しない、本文のある版を別に並べる（docs/policy.md「施行日の確定しない版」）。"""
+        unknown = {"state": "unknown", "reason": "未照合"}
+        hist = {"revisions": [
+            rev("a", "1990-01-01", text={"status": "complete"}),
+            {"id": "u", "status": "active", "effective": unknown, "text": {"status": "complete"}},
+            {"id": "p", "status": "active", "effective": unknown, "text": {"status": "partial"}},
+            {"id": "n", "status": "active", "effective": unknown},                      # 本文なし
+            {"id": "r", "status": "retracted", "effective": unknown, "text": {"status": "complete"}},
+            {"id": "c", "status": "active", "effective": unknown, "text": {"status": "complete"},
+             "applicability": {"state": "conditions", "conditions": [{"text": "条件"}]}},
+        ]}
+        plan = h.select(hist)
+        self.assertEqual([r["id"] for r in plan.listed], ["a"])
+        self.assertEqual([r["id"] for r in plan.undated], ["u", "p"])
+        self.assertEqual({r["id"] for r, _ in plan.unlisted}, {"u", "p", "n", "r", "c"})
+
     def test_cycle_on_same_day_is_an_error(self):
         hist = {"revisions": [rev("a", "2000-01-01", "b"), rev("b", "2000-01-01", "a")]}
         with self.assertRaises(ValueError):

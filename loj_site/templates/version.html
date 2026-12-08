@@ -1,18 +1,20 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
-{% block title %}{{ law.title }}（{{ jp(rev.date) }}施行の版）{% endblock %}
-{% block description %}{{ law.title }}（{{ law.number }}）の{{ jp(rev.date) }}施行の版（{{ rev.name }}）の全文です。{% endblock %}
+{% block title %}{{ law.title }}（{{ rev.when }}）{% endblock %}
+{% block description %}{{ law.title }}（{{ law.number }}）の{{ rev.when }}（{{ rev.name }}）の全文です。{% endblock %}
 {% block crumbs %}
-<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › {{ jp(rev.date) }}施行の版</nav>
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › {{ rev.when }}</nav>
 {% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">版（全文）</p>
   <h1>{{ law.title }}</h1>
-  <p class="sub">{{ law.number }} · {{ jp(rev.date) }}施行の版（{{ rev.name }}）</p>
+  <p class="sub">{{ law.number }} · {{ rev.when }}（{{ rev.name }}）</p>
 </header>
 
-{% if cur and rev.id == cur.id %}
+{% if rev.undated %}
+<div class="band diff" role="note"><strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。{% if cur %}<a href="{{ u('laws', law.rid) }}">今の条文を見る</a>{% endif %}</div>
+{% elif cur and rev.id == cur.id %}
 <div class="band same" role="note"><strong>今の条文の版です。</strong></div>
 {% elif cur and rev.index < cur.index %}
 <div class="band diff" role="note"><strong>今の条文ではありません。</strong>{{ jp(rev.date) }}から{% if rev.next %}{{ jp(rev.next.date) }}の前日まで{% endif %}の条文です。<a href="{{ u('laws', law.rid) }}">今の条文を見る</a></div>
@@ -20,10 +22,12 @@
 <div class="band diff" role="note"><strong>まだ施行されていない版です。</strong>{{ jp(rev.date) }}に施行されます。</div>
 {% endif %}
 
+{% if not rev.undated %}
 <nav class="pager" aria-label="前後の版">
   {% if rev.prev %}<a rel="prev" href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">← 前の版（{{ jp(rev.prev.date) }}）</a>{% else %}<span></span>{% endif %}
   {% if rev.next %}<a rel="next" href="{{ u('laws', law.rid, 'v', rev.next.id) }}">次の版（{{ jp(rev.next.date) }}）→</a>{% endif %}
 </nav>
+{% endif %}
 
 {% set nav = [] %}
 {% for name, units in rev.unit_groups() %}{% set entries = outline(units) %}{% if entries|selectattr('heading', 'defined')|list %}{% do nav.append((name, entries)) %}{% endif %}{% endfor %}
@@ -43,17 +47,18 @@
   {{ m.document(rev.docs, link=link_rev(rev)) }}
 </div>
 
-{% if rev.relation %}
+{# 改正ページは施行日の順の前の版と比べるので、施行日の確定しない版には作らない。リンクも出さない #}
+{% if rev.relation and not rev.undated %}
 <p class="more">この版を作った改正: <a href="{{ u('laws', law.rid, 'amendments', rev.relation['from']['id']) }}">{{ amending_label(rev.relation) }}</a></p>
 {% endif %}
 
-{{ m.share(cfg.abs('laws', law.rid), cfg.abs('laws', law.rid, 'v', rev.id)) }}
+{{ m.share(cfg.abs('laws', law.rid) if cur else None, cfg.abs('laws', law.rid, 'v', rev.id)) }}
 
 <section class="block" id="sources">
   <h2>出典</h2>
   {% set t = rev.data.get('text') or {} %}
   <dl class="facts">
-    <div><dt>施行</dt><dd>{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}</dd></div>
+    <div><dt>施行</dt><dd>{% if rev.undated %}確定していない{% if rev.data.effective.reason %}（{{ rev.data.effective.reason }}）{% endif %}{% else %}{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}{% endif %}</dd></div>
     <div><dt>本文</dt><dd>{{ {'complete': '全文を収録', 'partial': '一部だけ収録', 'absent': '本文なし'}.get(t.get('status'), t.get('status')) }}</dd></div>
     <div><dt>字体の照合</dt><dd>{{ {'verified': '確認済み', 'unverified': '未確認'}.get(t.get('glyphCheck'), t.get('glyphCheck') or '記録なし') }}</dd></div>
     {% if t.get('correctionsSurveyed') %}

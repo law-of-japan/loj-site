@@ -121,8 +121,8 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
                       prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
                       history=hist, here_id=model.here_in(hist, cur))
 
-    # 版ページと、版の中の条
-    for rev in law.revs:
+    # 版ページと、版の中の条。施行日の確定しない版も、ここにだけ出す（docs/policy.md「施行日の確定しない版」）
+    for rev in law.revs + law.undated:
         site.page("version.html", base + ["v", rev.id], False, **ctx, rev=rev,
                   text_sources=law.source_refs((rev.data.get("text") or {}).get("sources")))
         units = rev.units()
@@ -131,11 +131,12 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
             if cur:
                 cu = cur.unit(unit.id)
                 same = "absent" if cu is None else "same" if cu.node.plain() == unit.node.plain() else "different"
-            hist = model.unit_history(law, unit.id)
+            # 条の変遷は施行日の順に並べるので、施行日の確定しない版の条には出さない
+            hist = [] if rev.undated else model.unit_history(law, unit.id)
             site.page("unit.html", base + ["v", rev.id, "text", unit.id], False, **ctx, rev=rev, unit=unit,
                       fixed=True, same=same,
                       prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
-                      history=hist, here_id=model.here_in(hist, rev))
+                      history=hist, here_id=None if rev.undated else model.here_in(hist, rev))
 
     # 改正ページ
     for rev in amendments:

@@ -1,21 +1,23 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% set here_link = link_rev(rev) if fixed else link_cur %}
-{% block title %}{{ unit.label }} {{ law.title }}{% if fixed %}（{{ jp(rev.date) }}施行の版）{% endif %}{% endblock %}
-{% block description %}{% if fixed %}{{ jp(rev.date) }}施行の版。{% endif %}{{ excerpt(unit.node) or unit.label ~ '（' ~ law.title ~ '）の条文です。' }}{% endblock %}
+{% block title %}{{ unit.label }} {{ law.title }}{% if fixed %}（{{ rev.when }}）{% endif %}{% endblock %}
+{% block description %}{% if fixed %}{{ rev.when }}。{% endif %}{{ excerpt(unit.node) or unit.label ~ '（' ~ law.title ~ '）の条文です。' }}{% endblock %}
 {% block crumbs %}
 {% set where = u('laws', law.rid, 'v', rev.id) if fixed else u('laws', law.rid) %}
-<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a>{% if fixed %} › <a href="{{ where }}">{{ jp(rev.date) }}施行の版</a>{% endif %}{% for d in unit.node.path %} › <a href="{{ where }}#{{ d.id }}">{{ d.title }}</a>{% endfor %} › {{ unit.label }}</nav>
+<nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a>{% if fixed %} › <a href="{{ where }}">{{ rev.when }}</a>{% endif %}{% for d in unit.node.path %} › <a href="{{ where }}#{{ d.id }}">{{ d.title }}</a>{% endfor %} › {{ unit.label }}</nav>
 {% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">{{ law.title }}</p>
   <h1>{{ unit.label }}</h1>
-  <p class="sub">{% if fixed %}{{ jp(rev.date) }}施行の版（{{ rev.name }}）{% else %}今の条文（{{ jp(rev.date) }}施行の版）{% endif %}</p>
+  <p class="sub">{% if fixed %}{{ rev.when }}（{{ rev.name }}）{% else %}今の条文（{{ jp(rev.date) }}施行の版）{% endif %}</p>
 </header>
 
 {% if fixed %}
-  {% if same == "same" %}
+  {% if rev.undated %}
+<div class="band diff" role="note"><strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。{% if same in ("same", "different") %}<a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文を見る</a>{% endif %}</div>
+  {% elif same == "same" %}
 <div class="band same" role="note"><strong>今の条文と同じです。</strong> <a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文のページ</a></div>
   {% elif same == "different" %}
 <div class="band diff" role="note"><strong>今の条文とは違います。</strong>これは{{ jp(rev.date) }}に施行された版の条文です。<a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文を見る</a></div>
@@ -26,13 +28,14 @@
 
 <div class="law-text unit">{{ m.node(unit.node, top=2, from_depth=unit.node.depth) }}</div>
 
-{{ m.share(cfg.abs('laws', law.rid, 'text', unit.id), cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id)) }}
+{{ m.share(cfg.abs('laws', law.rid, 'text', unit.id) if not fixed or same in ("same", "different") else None, cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id)) }}
 
 <nav class="pager" aria-label="前後">
   {% if prev_unit %}<a rel="prev" href="{{ here_link(prev_unit.id) }}">← {{ prev_unit.label }}</a>{% else %}<span></span>{% endif %}
   {% if next_unit %}<a rel="next" href="{{ here_link(next_unit.id) }}">{{ next_unit.label }} →</a>{% endif %}
 </nav>
 
+{% if history %}
 <section class="block">
   <h2>この{{ '条' if unit.node.kind == 'article' else '項' }}の変遷</h2>
   <p class="note">中身が変わった版を番号で対応させて並べたもので、{{ '条' if unit.node.kind == 'article' else '項' }}の移動があったかどうかは判断していません。</p>
@@ -50,9 +53,10 @@
     {% endfor %}
   </ol>
 </section>
+{% endif %}
 
 <section class="block">
   <h2>出典</h2>
-  <p>出典と照合の状態は、<a href="{{ u('laws', law.rid, 'v', rev.id) }}#sources">{{ jp(rev.date) }}施行の版</a>のページにあります。</p>
+  <p>出典と照合の状態は、<a href="{{ u('laws', law.rid, 'v', rev.id) }}#sources">{{ rev.when }}</a>のページにあります。</p>
 </section>
 {% endblock %}
