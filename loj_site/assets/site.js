@@ -32,10 +32,13 @@
     let table = [];   // [文書の上端からの位置, 見出し]。位置の順
     let end = Infinity;   // 全文の終わりの位置。過ぎたら帯を出さない（出典等は分類の中でない）
     let shown;        // 今出している見出し（未定はundefined、帯を出さないときはnull）
+    // 畳んだ<details>の中か。今のChromiumでは閉じた中身がdisplay:noneでなくcontent-visibility:hiddenになり、
+    // getClientRectsでは見分けられないので、checkVisibilityのあるブラウザではそれによる
+    const hidden = (el) => (el.checkVisibility ? !el.checkVisibility() : !el.getClientRects().length);
     const measure = () => {
       table = [];
       for (const el of marks) {
-        if (!el.getClientRects().length) continue;   // 畳んだ<details>の中
+        if (hidden(el)) continue;
         table.push([el.getBoundingClientRect().top + window.scrollY, el]);
       }
       table.sort((a, b) => a[0] - b[0]);

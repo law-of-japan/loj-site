@@ -76,7 +76,7 @@ python -m unittest discover -s tests -v
 
 祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。民法の正本で確かめる試験は、あわせて`18960427-law-89`を要る。
 
-配色の切替の振る舞いを確かめる試験（`tests/test_theme.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす。ブラウザは環境変数`LOJ_THEME_BROWSER`に実行ファイルのパスを入れて選べる。
+JavaScriptの振る舞いを確かめる試験（配色の切替は`tests/test_theme.py`、`site.js`は`tests/test_site_js.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす（環境変数`LOJ_REQUIRE_BROWSER=1`のときは、飛ばさずに失敗させる。CIではこうする）。ブラウザは環境変数`LOJ_BROWSER`に実行ファイルのパスを入れて選べる（前の名前の`LOJ_THEME_BROWSER`も読む）。
 
 ## ライセンス
 

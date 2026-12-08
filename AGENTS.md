@@ -21,6 +21,8 @@ python -m loj_site.build --root .. --out dist --base-path ""
 
 - 祝日法の正本で確かめる試験は、`../19480720-law-178`・`../loj-registry`・`../loj-notes`にcheckoutがあるときだけ動く。手元で飛ばされていないことを確かめる。
 - 生成したページで内部リンクが壊れていないこと、`id`が重複していないことは`tests/test_build.py`が確かめる。
+- JavaScriptの試験（`tests/test_theme.py`・`tests/test_site_js.py`）は、ヘッドレスのChrome・Edgeが要る。ないと飛ばすので、手元で飛ばされていないことを確かめる。CIでは`LOJ_REQUIRE_BROWSER=1`で、飛ばさずに失敗させる。
+- `site.js`を変えたら、`tests/test_site_js.py`を直す。試験のページは手で書いた小さなページなので、`site.js`の使う印（`data-*`・クラス名）をテンプレートで変えたら、`tests/test_build.py`の印の試験と`tests/test_site_js.py`のページも合わせて直す。
 - 生成物（`dist/`）はコミットしない。
 
 ## 気を付けること

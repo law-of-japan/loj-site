@@ -1,65 +1,15 @@
 """配色の切替（assets/theme.js）の振る舞いを、ブラウザで確かめる試験。
 
 theme.jsはloj-spec-siteと同じもので、試験もloj-spec-siteの`tests/test_theme.py`に倣う。
-ヘッドレスのChrome（Chromium・Edge）でページを開き、DOMを書き出して確かめる。
-ブラウザがないとき、DOMを書き出せないときは飛ばす。ブラウザは`LOJ_THEME_BROWSER`で選べる。
+ブラウザで確かめる仕組みは`tests/browser.py`による（ブラウザがないときの扱いも同書）。
 """
-import os
-import platform
-import re
-import shutil
-import subprocess
-import tempfile
 import unittest
-from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parent.parent / "loj_site" / "assets"
+from browser import ASSETS, ERRORS, attr, dump, require, tag
+
 THEME = (ASSETS / "theme.js").read_text(encoding="utf-8")
 BUTTON = ('<button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button"'
           ' aria-label="テーマ：表示の配色を切り替える"></button>')
-
-
-def find_browser():
-    explicit = os.environ.get("LOJ_THEME_BROWSER")
-    if explicit:
-        return explicit
-    candidates = []
-    if platform.system() == "Windows":
-        candidates += [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-                       r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-                       r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
-    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"):
-        found = shutil.which(name)
-        if found:
-            candidates.append(found)
-    return next((c for c in candidates if Path(c).exists()), None)
-
-
-def dump(browser, html):
-    """Open the page in a fresh profile and return its DOM after the scripts ran (None if it failed)."""
-    with tempfile.TemporaryDirectory(prefix="loj-theme-") as d:
-        page = Path(d) / "probe.html"
-        page.write_text(html, encoding="utf-8")
-        args = [browser, "--headless", "--disable-gpu", "--dump-dom", f"--user-data-dir={Path(d) / 'profile'}",
-                "--virtual-time-budget=3000", page.as_uri()]
-        if os.name == "posix":
-            args.append("--no-sandbox")
-        try:
-            proc = subprocess.run(args, capture_output=True, timeout=60)
-        except subprocess.TimeoutExpired:
-            return None
-        out = proc.stdout.decode("utf-8", "replace")
-        return out if proc.returncode == 0 and out.strip() else None
-
-
-def attr(tag, name):
-    m = re.search(r"\s" + re.escape(name) + r'(?:="([^"]*)")?(?=[\s>])', tag)
-    return None if m is None else (m.group(1) or "")
-
-
-def tag(html, pattern):
-    m = re.search(pattern, html)
-    return m.group(0) if m else ""
 
 
 # stand-ins for the system's preference and for the storage, set before theme.js runs
@@ -91,8 +41,6 @@ def clicks(n):
 
 REPORT = ("document.documentElement.setAttribute('data-probe-stored',String(window.__store??''));"
           "document.documentElement.setAttribute('data-probe-done','');")
-ERRORS = ("window.addEventListener('error',e=>document.documentElement.setAttribute('data-probe-error',"
-          "String(e.message).slice(0,120)));")
 
 
 def probe(setup, after=""):
@@ -104,13 +52,7 @@ def probe(setup, after=""):
 class ThemeBehavior(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.browser = find_browser()
-        if not cls.browser:
-            raise unittest.SkipTest("ブラウザがない")
-        out = dump(cls.browser, "<!DOCTYPE html><html><body><script>"
-                                "document.documentElement.setAttribute('data-probe-marker','yes');</script></body></html>")
-        if not out or attr(tag(out, r"<html[^>]*>"), "data-probe-marker") != "yes":
-            raise unittest.SkipTest("ブラウザでDOMを書き出せない")
+        cls.browser = require(cls)
 
     def run_probe(self, setup, after=""):
         out = dump(self.browser, probe(setup, after))

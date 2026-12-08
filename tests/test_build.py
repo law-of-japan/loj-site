@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import re
 import shutil
@@ -122,6 +123,27 @@ class HolidaySite(unittest.TestCase):
         self.assertNotIn("附則第十条による改正後", html)
         version = self.read("laws", LAW, "v", "9m198xvh", "index.html")
         self.assertIn("2019年（令和元年）5月1日施行の版（平成二十九年法律第六十三号による改正後）", version)
+
+    def test_site_js_marks_of_share_and_date(self):
+        """site.jsの使う印（共有・日付で引く）。tests/test_site_js.pyの試験のページはこれと同じ印で作る。"""
+        unit = self.read("laws", LAW, "text", "main", "article", "2", "index.html")
+        share = unit[unit.index('<div class="share" data-share>'):]
+        share = share[:share.index("</div>")]
+        self.assertIn('<button type="button" class="btn" data-copy="https://example.org/base/laws/19480720-law-178/text/main/article/2/">',
+                      share)
+        self.assertIn('<span class="copied" role="status" aria-live="polite"></span>', share)
+        at = self.read("laws", LAW, "at", "index.html")
+        form = at[at.index("<form"):at.index("</form>")]
+        self.assertIn('data-at data-base="/base/laws/19480720-law-178/v/" data-first="', form)
+        self.assertIn('<input id="at-date" name="date" type="date"', form)
+        self.assertIn('<p class="at-msg" role="status" aria-live="polite"></p>', form)
+        table = re.search(r'<script type="application/json" id="at-table">(.*?)</script>', at, re.S)
+        rows = json.loads(table.group(1))
+        self.assertTrue(rows)
+        for date, rid, label in rows:
+            self.assertRegex(date, r"^\d{4}-\d{2}-\d{2}$")
+            self.assertTrue(os.path.isfile(os.path.join(self.out, "laws", LAW, "v", rid, "index.html")))
+        self.assertEqual([r[0] for r in rows], sorted(r[0] for r in rows))
 
     def test_at_page_first_date(self):
         """日付で引くページは、最初の版の日付をほかのページと同じ形でJavaScriptに渡す（#24）。"""
@@ -730,6 +752,26 @@ class CivilCodeSite(unittest.TestCase):
         self.assertEqual([u for u in self.site.sitemap if f"/laws/{CIVIL}/" in u], [])
         with open(os.path.join(self.out, "laws", CIVIL, "index.html"), encoding="utf-8") as f:
             self.assertIn('<meta name="robots" content="noindex">', f.read())
+
+    def test_site_js_marks_of_division_band(self):
+        """site.jsの使う帯の印。tests/test_site_js.pyの試験のページはこれと同じ印で作る。"""
+        with open(os.path.join(self.out, "laws", CIVIL, "v", "7m3x9k2t", "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        band = page[page.index('<div class="division-band" data-division-band hidden>'):]
+        band = band[:band.index("</nav>")]
+        self.assertIn('<p class="division-band-trail" aria-hidden="true"></p>', band)
+        self.assertIn('<button type="button" class="division-band-open" popovertarget="division-pop">', band)
+        self.assertIn('<nav class="division-pop division-nav" id="division-pop" popover', band)
+        links = re.findall(r'<a href="#([^"]+)"', band)
+        self.assertTrue(links)
+        text = page[page.index('<div class="law-text">'):]
+        ids = set(re.findall(r'\sid="([^"]+)"', text))
+        self.assertEqual([i for i in links if i not in ids], [])
+        trails = re.findall(r'data-trail="([^"]*)"', text)
+        self.assertIn("", trails)                   # 分類を閉じる印
+        named = [t for t in trails if t]
+        self.assertTrue(named)
+        self.assertEqual([i for t in named for i in t.split(" ") if i not in ids], [])
 
     def test_unit_paths_have_no_colon(self):
         """Windowsで生成が止まらないよう、ページを作る単位のノードIDに`:`（範囲の削除条）がないことを確かめる。
