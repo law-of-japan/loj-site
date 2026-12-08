@@ -275,3 +275,4 @@
 | [#18](https://github.com/law-of-japan/loj-site/issues/18) | 正式版で公開するドメインとURL。サイトマップを検索エンジンにどう知らせるか |
 | [#20](https://github.com/law-of-japan/loj-site/issues/20) | 毎日の作り直しが止まらないようにする方法と、止まったときに気付く方法 |
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
+| [#45](https://github.com/law-of-japan/loj-site/issues/45) | 長い法令の全文で、今読んでいる編・章・節を示すか（画面の上に出し続ける等） |
