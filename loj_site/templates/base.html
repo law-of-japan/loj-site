@@ -44,7 +44,7 @@
 <div class="notice warn" role="note" data-pending hidden><strong class="notice-head">このページは、その後に施行された改正を反映していません</strong>{{ jp(today) }}の時点で作ったページです。
   <ul class="plain">
     {% for p in pending %}
-    <li data-from="{{ p.date }}" hidden><a href="{{ p.href }}">{{ p.label }}</a></li>
+    <li data-from="{{ p.date }}" hidden>{% if p.href == path %}{{ p.label }}（このページの版）{% else %}<a href="{{ p.href }}">{{ p.label }}</a>{% endif %}</li>
     {% endfor %}
   </ul>
 </div>

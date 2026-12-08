@@ -79,7 +79,7 @@ class Site:
         if os.name == "nt" and ":" in rel:
             raise SystemExit(f"Windowsでは`:`を含むパスを作れない（WSLかCIで生成する）: {rel}")
         html = self.env.get_template(template).render(
-            canonical=self.cfg.abs(*parts), noindex=not index, **ctx)
+            canonical=self.cfg.abs(*parts), path=self.cfg.url(*parts), noindex=not index, **ctx)
         d = os.path.join(self.out, *rel.split("/")) if rel else self.out
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n") as f:
@@ -196,7 +196,8 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
     for law in laws:
         build_law(site, law, registry)
     build_amending_laws(site, laws, registry)
-    site.page("home.html", [], True, laws=laws, pending=pending_revs(site, laws))
+    # トップページが今日で示し分けるのは、収録を確認した法令の今の条文だけ（docs/policy.md「今の版」）
+    site.page("home.html", [], True, laws=laws, pending=pending_revs(site, [l for l in laws if l.confirmed]))
     site.page("about.html", ["about"], True)
 
     for name in ("site.css", "site.js"):

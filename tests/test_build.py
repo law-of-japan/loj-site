@@ -291,7 +291,7 @@ class HolidaySiteLong(unittest.TestCase):
         """今日で中身が変わるページに、まだ施行されていない版を、隠した知らせとして埋め込む（docs/policy.md「今の版」）。"""
         law = model.load_law(ROOT, LAW, b.load_registry(ROOT), None, dt.date(2019, 6, 1))
         rev = law.future(dt.date(2019, 6, 1))[0]
-        pages = [("laws", LAW, "index.html"), ("index.html",), ("laws", LAW, "v", rev.id, "index.html"),
+        pages = [("laws", LAW, "index.html"), ("index.html",), ("laws", LAW, "v", rev.id, "text", rev.units()[0].id, "index.html"),
                  ("laws", LAW, "text", law.current.units()[0].id, "index.html"),
                  ("laws", LAW, "v", law.current.id, "text", law.current.units()[0].id, "index.html")]
         for parts in pages:
@@ -304,6 +304,10 @@ class HolidaySiteLong(unittest.TestCase):
                               f"国民の祝日に関する法律の2020年（令和2年）1月1日施行の版</a></li>", block)
                 # 本文より前に出す
                 self.assertLess(html.index("data-pending"), html.index("<h1>"))
+        # その版自身のページでは、自分へのリンクにしない
+        html = self.read("laws", LAW, "v", rev.id, "index.html")
+        self.assertIn('<li data-from="2020-01-01" hidden>国民の祝日に関する法律の2020年（令和2年）1月1日施行の版'
+                      "（このページの版）</li>", html)
         # 今日で中身の変わらないページには出さない
         amendment = rev.relation["from"]["id"]
         for parts in [("laws", LAW, "amendments", amendment, "index.html"), ("laws", LAW, "at", "index.html"),
@@ -619,6 +623,14 @@ coverage:
     def tearDownClass(cls):
         shutil.rmtree(cls.root, ignore_errors=True)
         shutil.rmtree(cls.out, ignore_errors=True)
+
+    def test_pending_notice(self):
+        """収録を確認していない法令でも、版の帯は今日で変わるので、法令・版のページには知らせを埋め込む。
+        トップページはその法令の今の条文を示さないので、埋め込まない（docs/policy.md「今の版」）。"""
+        self.assertIn('<li data-from="2030-01-01" hidden>', self.html)
+        self.assertIn('<li data-from="2030-01-01" hidden>', self.read("v", "a1mend00"))
+        with open(os.path.join(self.out, "index.html"), encoding="utf-8") as f:
+            self.assertNotIn("data-pending", f.read())
 
     @classmethod
     def read(cls, *parts: str) -> str:
