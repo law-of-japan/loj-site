@@ -4,7 +4,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 
 - 正本（各法令リポジトリと[登録台帳](https://github.com/law-of-japan/loj-registry)）と、編集の層（[loj-notes](https://github.com/law-of-japan/loj-notes)）を読んで、静的なHTMLを作る。
 - 本サイトは正本ではない。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）である。
-- 状態: 試作。祝日法（`19480720-law-178`）だけを載せる。
+- 状態: 試作。祝日法（`19480720-law-178`）と民法（`18960427-law-89`）を載せる。民法は施行日を確かめていない制定時の版だけで、今の条文はまだない（[docs/policy.md](docs/policy.md)「施行日の確定しない版」）。
 - 閲覧サイト独自の方針（見せ方と作り方の判断）と、検討中の論点は[docs/policy.md](docs/policy.md)にある。
 
 ## 作るもの
@@ -62,7 +62,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。
+祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。民法の正本で確かめる試験は、あわせて`18960427-law-89`を要る。
 
 配色の切替の振る舞いを確かめる試験（`tests/test_theme.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす。ブラウザは環境変数`LOJ_THEME_BROWSER`に実行ファイルのパスを入れて選べる。
 
