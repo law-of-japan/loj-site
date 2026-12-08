@@ -20,7 +20,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 | 改正法のページ | `/laws/{改正法のRecord ID}/` | この法律が改めた法令の一覧 |
 | サイトの説明 | `/about/` | 正本との関係、今の条文の選び方、字体、版の比べ方の限界、誤りの知らせ方 |
 
-GitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日（日本時間の0時過ぎ）作り直す。版ページ・版の中の条・日付で引くページは`noindex`とし、検索エンジンに載せるページは[docs/policy.md](docs/policy.md#検索エンジン)に書いた。
+GitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日作り直す（[毎日の作り直し](#毎日の作り直し)）。版ページ・版の中の条・日付で引くページは`noindex`とし、検索エンジンに載せるページは[docs/policy.md](docs/policy.md#検索エンジン)に書いた。
 
 ## 作り方
 
@@ -36,6 +36,18 @@ python -m http.server 8000 --directory dist
 - 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
 - 収録を確認した日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
 - 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。
+
+## 毎日の作り直し
+
+- `pages.yml`は、push・`repository_dispatch`（`sources-updated`）のほか、毎日、日本時間の00:23・01:41・03:17に作り直す。時刻を毎時0分から離し、回数を増やすのは、GitHubが定期の実行を遅らせたり飛ばしたりすることがあるためである（[docs/policy.md](docs/policy.md#今の版)）。
+- 作り直しが遅れても、施行日を過ぎた版があることは、ページの上の帯で読み手に知らせる。
+- 作り直しが失敗すると、issue「サイトの作り直しが失敗した」が立つ（開いていれば、コメントが足される）。直したら閉じる。
+- 既定のブランチへの最後のcommitから45日を過ぎると、issue「60日の動きがなく、毎日の作り直しが止まりそう」が立つ。GitHubは、公開リポジトリに60日間動きがないと、定期の実行を止めるためである。止まる前に、既定のブランチへcommitする。
+- 止まったら、次のどれかで戻す。止まったかは、Actionsの画面か`gh workflow view pages.yml`で分かる（REST APIのworkflowの`state`が`disabled_inactivity`になる）。
+  - Actionsの画面で、Pagesのworkflowを選び、Enable workflowを押す。
+  - `gh workflow enable pages.yml --repo law-of-japan/loj-site`
+  - 書き込み権限のある人が、`pages.yml`の`cron`の行を変えるcommitをする。
+- 戻したら、`gh workflow run pages.yml --repo law-of-japan/loj-site`ですぐ作り直す。
 
 ## 構成
 
