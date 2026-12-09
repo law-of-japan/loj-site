@@ -115,8 +115,10 @@ def rev_href(site: Site, law: model.Law, rev: model.Rev) -> str | None:
 
 def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     base = ["laws", law.rid]
-    # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる。今日の版の本文がない法令も載せない
-    idx = law.confirmed and bool(law.revs) and not law.gap
+    # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる
+    idx = law.confirmed and bool(law.revs)
+    # 法令ページは、今日の版の本文がないときも載せない。改正ページは記録を出すので載せる（docs/policy.md「本文のない版」）
+    idx_law = idx and not law.gap
     cur = law.current
     amendments = [r for r in law.revs if r.relation]
     url = site.cfg.url
@@ -130,7 +132,7 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     revs = list(reversed(law.revs))         # 新しい順
     # 施行前の版が多くても、今の版までは畳まずに見せる
     cut = max(RECENT_REVISIONS, next((i + 1 for i, r in enumerate(revs) if cur and r.id == cur.id), 0))
-    site.page("law.html", base, idx, **ctx, pending=pending, preview=model.preview, future=law.future(site.today),
+    site.page("law.html", base, idx_law, **ctx, pending=pending, preview=model.preview, future=law.future(site.today),
               recent=revs[:cut], older=revs[cut:],
               full=bool(cur) and sum(len(u.node.plain()) for u in cur.units()) < FULL_TEXT_LIMIT)
 

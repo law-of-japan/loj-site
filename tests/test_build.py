@@ -927,6 +927,13 @@ class TextlessRevisionSite(unittest.TestCase):
         self.assertNotIn("の今の条文と", html)
         self.assertEqual([u for u in self.sites["gap"].sitemap if u.endswith(f"/laws/{self.RID}/")], [])
 
+    def test_amendment_pages_indexed_during_gap(self):
+        """法令ページを検索エンジンに載せないときも、改正ページは記録を出すので載せる。"""
+        for amending in ("18990101-law-1", "19090101-law-2", "19190101-law-3"):
+            with self.subTest(amending=amending):
+                self.assertIn(f"https://example.org/base/laws/{self.RID}/amendments/{amending}/", self.sites["gap"].sitemap)
+                self.assertNotIn('<meta name="robots" content="noindex">', self.read("gap", "amendments", amending))
+
     def test_version_band_before_gap(self):
         html = self.read("gap", "v", "a1mend00")
         self.assertIn("<strong>今の条文ではありません。</strong>1900年（明治33年）1月1日から"
