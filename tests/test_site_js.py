@@ -101,8 +101,11 @@ BAND = """
 <div style="height:3000px">出典</div>
 """
 # scroll so that the line (scroll-padding-top + 2) is `delta` px past the element, and note what the band shows
+# site.js coalesces updates behind one requestAnimationFrame (`queued`). Made synchronous only after site.js, a real
+# one booked by the first ResizeObserver call could still be pending (with --dump-dom it never runs), and every
+# scroll sent by at() was dropped (#56). So it is made synchronous before site.js runs
+BAND_SETUP = "requestAnimationFrame = (f) => { f(performance.now()); return 0; };"
 BAND_STEPS = """
-requestAnimationFrame = (f) => { f(performance.now()); return 0; };
 const band = document.querySelector('[data-division-band]');
 const top = (el) => el.getBoundingClientRect().top + scrollY;
 const at = (el, delta) => {
@@ -118,7 +121,7 @@ const $ = (s) => document.querySelector(s);
 
 class DivisionBand(Browser):
     def band(self, after, setup=""):
-        return self.run_probe(BAND, setup=setup, after=BAND_STEPS + after)
+        return self.run_probe(BAND, setup=BAND_SETUP + "\n" + setup, after=BAND_STEPS + after)
 
     def test_trail_follows_the_headings_passed(self):
         r, out = self.band("""
