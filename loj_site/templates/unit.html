@@ -19,6 +19,8 @@
 <div class="band diff" role="note"><strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。{% if same in ("same", "different") %}<a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文を見る</a>{% endif %}</div>
   {% elif not law.confirmed %}
 <div class="band diff" role="note"><strong>今の条文と同じか分かりません。</strong>この法令は途中の改正までしか収録していません。</div>
+  {% elif law.gap %}
+<div class="band diff" role="note"><strong>今の条文と同じか分かりません。</strong>{{ jp(law.gap.date) }}施行の改正の本文を収録していません。</div>
   {% elif same == "same" %}
 <div class="band same" role="note"><strong>今の条文と同じです。</strong> <a href="{{ u('laws', law.rid, 'text', unit.id) }}">今の条文のページ</a></div>
   {% elif same == "different" %}
@@ -47,7 +49,13 @@
       <div class="tl-date">{{ jp(h.rev.date) }}{% if h.rev.id == here_id %} <span class="chip">{{ 'この版' if fixed else '今の条文' }}</span>{% endif %}</div>
       <div class="tl-body">
         {% if h.state == "enacted" %}制定
-        {% elif h.rev.relation %}<a href="{{ u('laws', law.rid, 'amendments', h.rev.relation['from']['id']) }}">{{ amending_label(h.rev.relation) }}</a>で{{ {'added': '加わった', 'changed': '改められた', 'deleted': 'なくなった'}[h.state] }}
+        {% elif h.rev.relation %}<a href="{{ u('laws', law.rid, 'amendments', h.rev.relation['from']['id']) }}">{{ amending_label(h.rev.relation) }}</a>{{ {'added': 'で加わった', 'changed': 'で改められた', 'deleted': 'でなくなった', 'unknown': 'による改正', 'resumed': 'による改正の後'}[h.state] }}
+        {% elif h.state == "unknown" %}{{ h.rev.name }}
+        {% elif h.state == "resumed" %}{{ h.rev.name }}の版
+        {% endif %}
+        {# 本文のない版をまたいで「変わっていない」と言わない（docs/policy.md「本文のない版」） #}
+        {% if h.state == "unknown" %}<div class="note">本文を収録していないため、変わったか分かりません。</div>
+        {% elif h.state == "resumed" %}<div class="note">前の版の本文を収録していないため、比べられません。{% if not h.present %}この版にはありません。{% endif %}</div>
         {% endif %}
         {% if h.present %}<div class="tl-links"><a href="{{ u('laws', law.rid, 'v', h.rev.id, 'text', unit.id) }}">この時の条文</a></div>{% endif %}
       </div>

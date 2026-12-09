@@ -259,10 +259,13 @@ class CopyLink(Browser):
 
 # 日付で引く（data-at）
 FIRST = "1948年（昭和23年）7月20日"
-TABLE = [["1948-07-20", "aaaa", "制定"], ["2000-01-01", "bbbb", "改正1"], ["2020-01-01", "cccc", "改正2"]]
+TABLE = [["1948-07-20", "aaaa", "制定", None], ["2000-01-01", "bbbb", "改正1", None], ["2020-01-01", "cccc", "改正2", None]]
+# 本文のない版（4つ目が施行日）を挟む表
+GAP = "2010年（平成22年）1月1日"
+GAP_TABLE = TABLE[:2] + [["2010-01-01", "gggg", "本文のない改正", GAP]] + TABLE[2:]
 
 
-def at_files(after=""):
+def at_files(after="", table=TABLE):
     body = f"""
 <form class="at-form" data-at data-base="/v/" data-first="{FIRST}">
   <label for="at-date">日付</label>
@@ -270,11 +273,11 @@ def at_files(after=""):
   <button class="btn primary" type="submit">この日の条文を見る</button>
   <p class="at-msg" role="status" aria-live="polite"></p>
 </form>
-<script type="application/json" id="at-table">{json.dumps(TABLE)}</script>
+<script type="application/json" id="at-table">{json.dumps(table)}</script>
 """
     files = {"at/index.html": page(body, after=after + "r.msg=document.querySelector('.at-msg').textContent;"
                                                       "r.input=document.querySelector('input').value;")}
-    for _, rid, _ in TABLE:
+    for _, rid, _, _ in table:
         files[f"v/{rid}/index.html"] = f"<!DOCTYPE html><html data-landed='{rid}'><body>{rid}</body></html>"
     return files
 
@@ -301,6 +304,18 @@ class DateLookup(Browser):
                 out = self.open(at_files(), f"at/?date={q}")
                 self.assertIsNone(self.landed(out))
                 self.assertEqual(result(out), {"msg": "", "input": ""})
+
+    def test_textless_version_is_not_replaced_by_the_one_before(self):
+        """本文のない版の施行の期間の日は、手前の版へ移らず、そう示す（docs/policy.md「本文のない版」）。"""
+        for date in ("2010-01-01", "2019-12-31"):
+            with self.subTest(date=date):
+                out = self.open(at_files(table=GAP_TABLE), f"at/?date={date}")
+                self.assertIsNone(self.landed(out))
+                self.assertEqual(result(out), {"msg": f"この日の条文は載せていません（{GAP}施行の改正の本文を収録していません）。",
+                                               "input": date})
+        for date, rid in (("2009-12-31", "bbbb"), ("2020-01-01", "cccc")):
+            with self.subTest(date=date):
+                self.assertEqual(self.landed(self.open(at_files(table=GAP_TABLE), f"at/?date={date}")), rid)
 
     def test_submit_moves_to_the_version(self):
         out = self.open(at_files("document.querySelector('input').value='2005-05-05';"

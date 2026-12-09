@@ -134,17 +134,22 @@
   }
 
   // 日付で引く: その日に施行されていた版（施行日がその日以前で最後の版）へ移る。
-  // 文に出す日付は、ほかのページと同じ形（西暦に和暦を添える）のものを生成のときに埋め込む（data-first）
+  // その版の本文を収録していなければ（表の4つ目が施行日）、手前の版へ移らず、そう示す（docs/policy.md「本文のない版」）。
+  // 文に出す日付は、ほかのページと同じ形（西暦に和暦を添える）のものを生成のときに埋め込む（data-first、表の4つ目）
   const form = document.querySelector("[data-at]");
   if (form) {
     const table = JSON.parse(document.getElementById("at-table").textContent);
     const input = form.querySelector("input");
     const msg = form.querySelector(".at-msg");
     const go = (date, replace = false) => {
-      let found = null;
-      for (const [d, id] of table) if (d <= date) found = id;
+      let found = null, gap = null;
+      for (const [d, id, , absent] of table) if (d <= date) { found = id; gap = absent || null; }
       if (!found) {
         msg.textContent = "この日には、まだ法令が施行されていません（最初の版は" + form.dataset.first + "施行）。";
+        return false;
+      }
+      if (gap) {
+        msg.textContent = "この日の条文は載せていません（" + gap + "施行の改正の本文を収録していません）。";
         return false;
       }
       const to = form.dataset.base + found + "/";

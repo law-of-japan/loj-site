@@ -22,16 +22,20 @@
 {% endif %}
 {% elif cur and rev.id == cur.id %}
 <div class="band same" role="note"><strong>今の条文の版です。</strong></div>
-{% elif cur and rev.index < cur.index %}
-<div class="band diff" role="note"><strong>今の条文ではありません。</strong>{{ jp(rev.date) }}から{% if rev.next %}{{ jp(rev.next.date) }}の前日まで{% endif %}の条文です。<a href="{{ u('laws', law.rid) }}">今の条文を見る</a></div>
+{% elif (cur and rev.index < cur.index) or (law.gap and rev.index < law.gap.index) %}
+<div class="band diff" role="note"><strong>今の条文ではありません。</strong>{{ jp(rev.date) }}から{% if rev.next %}{{ jp(rev.next.date) }}の前日まで{% endif %}の条文です。{% if cur %}<a href="{{ u('laws', law.rid) }}">今の条文を見る</a>{% endif %}</div>
 {% else %}
 <div class="band diff" role="note"><strong>まだ施行されていない版です。</strong>{{ jp(rev.date) }}に施行されます。</div>
 {% endif %}
 
 {% if not rev.undated %}
 <nav class="pager" aria-label="前後の版">
-  {% if rev.prev %}<a rel="prev" href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">← 前の版（{{ jp(rev.prev.date) }}）</a>{% else %}<span></span>{% endif %}
-  {% if rev.next %}<a rel="next" href="{{ u('laws', law.rid, 'v', rev.next.id) }}">次の版（{{ jp(rev.next.date) }}）→</a>{% endif %}
+  {# 本文のない版には版ページがないので、リンクにしない（docs/policy.md「本文のない版」） #}
+  {% if rev.prev and rev.prev.has_text %}<a rel="prev" href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">← 前の版（{{ jp(rev.prev.date) }}）</a>
+  {%- elif rev.prev %}<span>← 前の版（{{ jp(rev.prev.date) }}。本文を収録していない）</span>
+  {%- else %}<span></span>{% endif %}
+  {% if rev.next and rev.next.has_text %}<a rel="next" href="{{ u('laws', law.rid, 'v', rev.next.id) }}">次の版（{{ jp(rev.next.date) }}）→</a>
+  {%- elif rev.next %}<span>次の版（{{ jp(rev.next.date) }}。本文を収録していない）→</span>{% endif %}
 </nav>
 {% endif %}
 

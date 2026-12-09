@@ -51,7 +51,7 @@
     {% if p.rev_id == own %}
     <li data-from="{{ p.date }}" data-self hidden>{{ p.label }}（このページの版）</li>
     {% else %}
-    <li data-from="{{ p.date }}" hidden><a href="{{ p.href }}">{{ p.label }}</a></li>
+    <li data-from="{{ p.date }}" hidden>{% if p.href %}<a href="{{ p.href }}">{{ p.label }}</a>{% else %}{{ p.label }}{% endif %}</li>
     {% endif %}
     {% endfor %}
   </ul>

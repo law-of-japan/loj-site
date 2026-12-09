@@ -140,8 +140,9 @@ class HolidaySite(unittest.TestCase):
         table = re.search(r'<script type="application/json" id="at-table">(.*?)</script>', at, re.S)
         rows = json.loads(table.group(1))
         self.assertTrue(rows)
-        for date, rid, label in rows:
+        for date, rid, label, gap in rows:      # 4つ目は本文のない版の施行日。祝日法の版はどれも本文がある
             self.assertRegex(date, r"^\d{4}-\d{2}-\d{2}$")
+            self.assertIsNone(gap)
             self.assertTrue(os.path.isfile(os.path.join(self.out, "laws", LAW, "v", rid, "index.html")))
         self.assertEqual([r[0] for r in rows], sorted(r[0] for r in rows))
 
@@ -722,6 +723,261 @@ coverage:
 
     def test_internal_links_resolve(self):
         self.assertEqual(broken_links(self.out), [])
+
+
+GAP_HISTORY = """schemaVersion: loj-history/v1alpha1
+record:
+  id: {rid}
+  label: 民法
+sources: []
+relations:
+- id: rel-a
+  kind: amends
+  from:
+    id: 18990101-law-1
+    label: 明治三十二年法律第一号
+  to:
+    id: {rid}
+  items:
+  - id: i1
+    scope:
+      text: 第一條を改める。
+- id: rel-gap
+  kind: amends
+  from:
+    id: 19090101-law-2
+    label: 明治四十二年法律第二号
+  to:
+    id: {rid}
+  items:
+  - id: i1
+    scope:
+      text: 第二條を改める。
+- id: rel-after
+  kind: amends
+  from:
+    id: 19190101-law-3
+    label: 大正八年法律第三号
+  to:
+    id: {rid}
+  items:
+  - id: i1
+    scope:
+      text: 第一條を改める。
+- id: rel-future
+  kind: amends
+  from:
+    id: 20291201-law-4
+    label: 令和十一年法律第四号
+  to:
+    id: {rid}
+  items:
+  - id: i1
+    scope:
+      text: 第一條を改める。
+revisions:
+- id: 7m3x9k2t
+  label: 制定時
+  origin: enactment
+  effective: {{state: date, precision: day, value: '1898-07-16'}}
+  text: {{status: complete}}
+  status: active
+- id: a1mend00
+  label: 改正後
+  basedOn: 7m3x9k2t
+  basis:
+  - relation: rel-a
+  effective: {{state: date, precision: day, value: '1900-01-01'}}
+  text: {{status: complete}}
+  status: active
+- id: g4p00000
+  label: 本文のない改正後
+  basedOn: a1mend00
+  basis:
+  - relation: rel-gap
+  effective: {{state: date, precision: day, value: '1910-01-01'}}
+  text: {{status: absent}}
+  status: active
+- id: r3sume00
+  label: その後の改正後
+  basedOn: g4p00000
+  basis:
+  - relation: rel-after
+  effective: {{state: date, precision: day, value: '1920-01-01'}}
+  text: {{status: complete}}
+  status: active
+- id: f2ture00
+  label: 施行前の改正後
+  basedOn: r3sume00
+  basis:
+  - relation: rel-future
+  effective: {{state: date, precision: day, value: '2030-01-01'}}
+  text: {{status: absent}}
+  status: active
+coverage:
+  state: confirmed
+"""
+
+
+class TextlessRevisionSite(unittest.TestCase):
+    """施行日の確定した、本文のない版（docs/policy.md「本文のない版」）。手元のcheckoutによらず、作った正本で確かめる。
+
+    `g4p00000`（1910年施行）と`f2ture00`（2030年施行）は本文がない。`r3sume00`（1920年施行）は`g4p00000`を基礎とする。
+    本文のない版が施行されている日（1915年）と、その後の版が施行されている日（2026年）に作る。
+    """
+
+    RID = "18960427-law-89"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp(prefix="loj-root-")
+        write_fixture(cls.root, cls.RID, GAP_HISTORY.format(rid=cls.RID), ["7m3x9k2t", "a1mend00", "r3sume00"])
+        cls.outs, cls.laws, cls.sites = {}, {}, {}
+        for year, today in (("gap", dt.date(1915, 1, 1)), ("now", dt.date(2026, 12, 6))):
+            out = tempfile.mkdtemp(prefix="loj-site-")
+            laws, site = b.build(cls.root, out, b.Config("https://example.org", "/base", "テスト", [cls.RID]), today)
+            cls.outs[year], cls.laws[year], cls.sites[year] = out, laws[0], site
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+        for out in cls.outs.values():
+            shutil.rmtree(out, ignore_errors=True)
+
+    def read(self, when: str, *parts: str) -> str:
+        with open(os.path.join(self.outs[when], "laws", self.RID, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def exists(self, when: str, *parts: str) -> bool:
+        return os.path.exists(os.path.join(self.outs[when], "laws", self.RID, *parts))
+
+    # ---- どの日でも
+
+    def test_listed_in_order(self):
+        for when in ("gap", "now"):
+            with self.subTest(when=when):
+                self.assertEqual([r.id for r in self.laws[when].revs],
+                                 ["7m3x9k2t", "a1mend00", "g4p00000", "r3sume00", "f2ture00"])
+
+    def test_no_version_pages(self):
+        for when in ("gap", "now"):
+            for rev_id in ("g4p00000", "f2ture00"):
+                with self.subTest(when=when, rev=rev_id):
+                    self.assertFalse(self.exists(when, "v", rev_id))
+                    self.assertNotIn(f"/v/{rev_id}/", self.read(when))
+
+    def test_timeline(self):
+        html = self.read("now")
+        self.assertEqual(html.count('<span class="chip">本文を収録していない</span>'), 2)
+        self.assertIn('href="/base/laws/18960427-law-89/amendments/19090101-law-2/"', html)
+
+    def test_amendment_pages_without_comparison(self):
+        for when in ("gap", "now"):
+            with self.subTest(when=when):
+                html = self.read(when, "amendments", "19090101-law-2")
+                self.assertIn("<p>改正後の本文を収録していないため、新旧対照はありません。</p>", html)
+                self.assertIn("改正後の本文は収録していない", html)
+                self.assertIn('href="/base/laws/18960427-law-89/v/a1mend00/">改正前の全文', html)
+                after = self.read(when, "amendments", "19190101-law-3")
+                self.assertIn("<p>改正前の本文を収録していないため、新旧対照はありません。</p>", after)
+                self.assertIn("改正前の本文は収録していない", after)
+                for page in (html, after):
+                    self.assertNotIn('class="cmp-table"', page)
+                    self.assertNotIn("本文の比較から自動で作成", page)
+                    self.assertNotIn("変わった箇所", page)
+
+    def test_amendment_based_on_textless_compares_nothing(self):
+        rev = self.laws["now"].rev("r3sume00")
+        self.assertFalse(rev.comparable)
+        self.assertEqual(rev.changes, [])
+        self.assertEqual(rev.headline["by"], "title")
+
+    def test_date_page(self):
+        for when in ("gap", "now"):
+            with self.subTest(when=when):
+                html = self.read(when, "at")
+                self.assertIn("（本文を収録していない）</td>", html)
+                table = json.loads(re.search(r'<script type="application/json" id="at-table">(.*?)</script>', html).group(1))
+                self.assertIn(["1910-01-01", "g4p00000", "明治四十二年法律第二号による改正後", "1910年（明治43年）1月1日"],
+                              table)
+                self.assertIn(["1900-01-01", "a1mend00", "明治三十二年法律第一号による改正後", None], table)
+
+    def test_internal_links_resolve(self):
+        for when in ("gap", "now"):
+            with self.subTest(when=when):
+                self.assertEqual(broken_links(self.outs[when]), [])
+
+    # ---- 本文のない版が施行されている日
+
+    def test_no_current_revision_during_gap(self):
+        law = self.laws["gap"]
+        self.assertEqual(law.gap.id, "g4p00000")
+        self.assertIsNone(law.current)
+        self.assertEqual(law.original_title, "民法")
+        self.assertFalse(self.exists("gap", "text"))
+
+    def test_law_page_during_gap(self):
+        html = self.read("gap")
+        self.assertIn('<strong class="notice-head">今の条文は載せていない</strong>'
+                      "1910年（明治43年）1月1日施行の改正の本文を収録していないため、今の条文を示せません。", html)
+        self.assertNotIn('class="current-line"', html)
+        self.assertNotIn("<h2>今の条文</h2>", html)
+        self.assertNotIn("私權ノ享有", html)
+        self.assertIn('<meta name="robots" content="noindex">', html)
+        self.assertNotIn("の今の条文と", html)
+        self.assertEqual([u for u in self.sites["gap"].sitemap if u.endswith(f"/laws/{self.RID}/")], [])
+
+    def test_amendment_pages_indexed_during_gap(self):
+        """法令ページを検索エンジンに載せないときも、改正ページは記録を出すので載せる。"""
+        for amending in ("18990101-law-1", "19090101-law-2", "19190101-law-3"):
+            with self.subTest(amending=amending):
+                self.assertIn(f"https://example.org/base/laws/{self.RID}/amendments/{amending}/", self.sites["gap"].sitemap)
+                self.assertNotIn('<meta name="robots" content="noindex">', self.read("gap", "amendments", amending))
+
+    def test_version_band_before_gap(self):
+        html = self.read("gap", "v", "a1mend00")
+        self.assertIn("<strong>今の条文ではありません。</strong>1900年（明治33年）1月1日から"
+                      "1910年（明治43年）1月1日の前日までの条文です。</div>", html)
+        self.assertNotIn("今の条文を見る", html)
+        self.assertIn("<span>次の版（1910年（明治43年）1月1日。本文を収録していない）→</span>", html)
+
+    def test_unit_band_during_gap(self):
+        html = self.read("gap", "v", "a1mend00", "text", "main", "article", "1")
+        self.assertIn("<strong>今の条文と同じか分かりません。</strong>1910年（明治43年）1月1日施行の改正の本文を収録していません。",
+                      html)
+        self.assertNotIn(f"/laws/{self.RID}/text/", html)
+
+    def test_future_version_during_gap(self):
+        self.assertIn("<strong>まだ施行されていない版です。</strong>", self.read("gap", "v", "r3sume00"))
+        self.assertIn("<span>← 前の版（1910年（明治43年）1月1日。本文を収録していない）</span>",
+                      self.read("gap", "v", "r3sume00"))
+
+    # ---- その後の版が施行されている日
+
+    def test_current_after_gap(self):
+        law = self.laws["now"]
+        self.assertIsNone(law.gap)
+        self.assertEqual(law.current.id, "r3sume00")
+        self.assertIn('class="current-line"', self.read("now"))
+        self.assertIn(f"https://example.org/base/laws/{self.RID}/", self.sites["now"].sitemap)
+        self.assertIn("<strong>今の条文の版です。</strong>", self.read("now", "v", "r3sume00"))
+
+    def test_unit_history_across_gap(self):
+        html = self.read("now", "text", "main", "article", "1")
+        hist = html[html.index("の変遷</h2>"):]
+        order = ["明治四十二年法律第二号</a>による改正", "本文を収録していないため、変わったか分かりません。",
+                 "大正八年法律第三号</a>による改正の後", "前の版の本文を収録していないため、比べられません。"]
+        self.assertIn(order[0], hist)
+        # 新しい順に並べるので、本文のない版は、その後の版より下にある
+        self.assertLess(hist.index(order[2]), hist.index(order[0]))
+        self.assertIn(order[1], hist)
+        self.assertIn(order[3], hist)
+        self.assertNotIn(f"/v/g4p00000/", hist)
+
+    def test_pending_textless_links_amendment(self):
+        html = self.read("now")
+        self.assertIn('<li data-from="2030-01-01" hidden><a href="/base/laws/18960427-law-89/amendments/20291201-law-4/">',
+                      html)
 
 
 CIVIL = "18960427-law-89"

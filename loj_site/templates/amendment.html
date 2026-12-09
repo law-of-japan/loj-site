@@ -38,8 +38,13 @@
 
 <section class="block">
   <h2>新旧対照</h2>
+  {% if compare is none %}
+  {# 本文のない版をまたいで比べない（docs/policy.md「本文のない版」） #}
+  <p>{{ '改正後' if not rev.has_text else '改正前' }}の本文を収録していないため、新旧対照はありません。</p>
+  {% else %}
   <p class="note">改正の前後の本文を比べたもので、改正法の改正規定そのものではありません。</p>
-  {% for c in compare %}
+  {% endif %}
+  {% for c in compare or [] %}
   <div class="cmp">
     <h3>{{ c.label }}{% if c.state == "added" %} <span class="chip add">新設</span>{% elif c.state == "deleted" %} <span class="chip del">削除</span>{% endif %}</h3>
     <table class="cmp-table">
@@ -71,7 +76,7 @@
     <div><dt>改正法</dt><dd><a href="{{ u('laws', rel['from']['id']) }}">{{ amending_label(rel) }}</a></dd></div>
     {% if promulgated.value %}<div><dt>公布</dt><dd>{{ jp(promulgated.value) }}{% if (promulgated.verification or {}).state == 'unverified' %}（官報の発行日とはまだ照合していない）{% endif %}</dd></div>{% endif %}
     <div><dt>施行</dt><dd>{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}</dd></div>
-    <div><dt>版</dt><dd><a href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">改正前の全文</a> · <a href="{{ u('laws', law.rid, 'v', rev.id) }}">改正後の全文</a></dd></div>
+    <div><dt>版</dt><dd>{% if rev.prev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">改正前の全文</a>{% else %}改正前の本文は収録していない{% endif %} · {% if rev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.id) }}">改正後の全文</a>{% else %}改正後の本文は収録していない{% endif %}</dd></div>
   </dl>
   <h3>改正の指示（改正法の文）</h3>
   <ul class="instructions">

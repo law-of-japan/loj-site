@@ -9,11 +9,14 @@
     <a class="tl-title" href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>
     {% if cur and r.id == cur.id %}<span class="chip">今の条文</span>{% endif %}
     {% if r.date > today.isoformat() %}<span class="chip">施行前</span>{% endif %}
+    {% if not r.has_text %}<span class="chip">本文を収録していない</span>{% endif %}
     <div>{{ m.headline(r) }}</div>
     {% else %}
     <span class="tl-title">制定（{{ law.number }}）</span>{% if cur and r.id == cur.id %} <span class="chip">今の条文</span>{% endif %}
+    {% if not r.has_text %} <span class="chip">本文を収録していない</span>{% endif %}
     {% endif %}
-    <div class="tl-links"><a href="{{ u('laws', law.rid, 'v', r.id) }}">この版の全文</a></div>
+    {# 本文のない版には版ページがない（docs/policy.md「本文のない版」） #}
+    {% if r.has_text %}<div class="tl-links"><a href="{{ u('laws', law.rid, 'v', r.id) }}">この版の全文</a></div>{% endif %}
   </div>
 </li>
 {% endmacro %}
@@ -30,6 +33,8 @@
 <div class="notice warn" role="note"><strong class="notice-head">今の条文はまだ載せていない</strong>施行日が確定しない等の理由で、今の条文とする版がありません。</div>
 {% elif not law.confirmed %}
 <div class="notice warn" role="note"><strong class="notice-head">今の条文は載せていない</strong>途中の改正までしか収録していないため、収録した版が今の条文か分かりません。</div>
+{% elif law.gap %}
+<div class="notice warn" role="note"><strong class="notice-head">今の条文は載せていない</strong>{{ jp(law.gap.date) }}施行の改正の本文を収録していないため、今の条文を示せません。</div>
 {% endif %}
 {% for r in future %}
 <div class="notice" role="note"><strong class="notice-head">{{ jp(r.date) }}に施行される改正があります</strong>{% if r.relation %}<a href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>{% else %}{{ r.name }}{% endif %}</div>
