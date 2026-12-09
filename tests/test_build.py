@@ -730,7 +730,11 @@ HAVE_CIVIL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CIVIL, "loj-regi
 
 @unittest.skipUnless(HAVE_CIVIL, "民法・登録台帳のcheckoutがない")
 class CivilCodeSite(unittest.TestCase):
-    """民法の正本で、施行日を確かめていない制定時の版だけを版ページに出すことを確かめる。"""
+    """民法の正本で、収録を確認していない法令として、版を版ページにだけ出すことを確かめる。
+
+    民法は、制定時の版（7m3x9k2t）と明治31年法律第9号による改正後の版（6pjxqbkh）を収録し、
+    どちらも明治31年7月16日施行と確かめてある。それより後の改正は収録していない。
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -742,11 +746,21 @@ class CivilCodeSite(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.out, ignore_errors=True)
 
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", CIVIL, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
     def test_no_current_text(self):
         law = self.laws[0]
-        self.assertEqual(law.revs, [])
-        self.assertEqual([r.id for r in law.undated], ["7m3x9k2t"])
+        self.assertEqual([r.id for r in law.revs], ["7m3x9k2t", "6pjxqbkh"])     # 同日は basedOn の順
+        self.assertEqual(law.undated, [])
         self.assertFalse(os.path.exists(os.path.join(self.out, "laws", CIVIL, "text")))
+
+    def test_revision_bands(self):
+        self.assertIn("<strong>今の条文ではありません。</strong>", self.read("v", "7m3x9k2t"))
+        self.assertIn("<strong>今の条文か分かりません。</strong>", self.read("v", "6pjxqbkh"))
+        self.assertIn("<strong>今の条文と同じか分かりません。</strong>",
+                      self.read("v", "6pjxqbkh", "text", "main", "article", "725"))
 
     def test_not_in_sitemap(self):
         self.assertEqual([u for u in self.site.sitemap if f"/laws/{CIVIL}/" in u], [])
@@ -778,7 +792,7 @@ class CivilCodeSite(unittest.TestCase):
 
         版が増えて`:`を含む単位ができたら、この試験は落ちる。そのときはWindowsのCIでの生成の扱いを決める。
         """
-        units = [u.id for r in self.laws[0].undated for u in r.units()]
+        units = [u.id for r in self.laws[0].revs for u in r.units()]
         self.assertTrue(units)                      # 単位がなくて素通りしないように
         self.assertEqual([i for i in units if ":" in i], [])
 
