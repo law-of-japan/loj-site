@@ -30,11 +30,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Check out the holiday law (19480720-law-178)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/19480720-law-178
           path: 19480720-law-178
@@ -45,7 +45,7 @@ jobs:
             versions
           persist-credentials: false
       - name: Check out the civil code (18960427-law-89)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/18960427-law-89
           path: 18960427-law-89
@@ -56,19 +56,19 @@ jobs:
             versions
           persist-credentials: false
       - name: Check out the registry (loj-registry)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/loj-registry
           path: loj-registry
           persist-credentials: false
       - name: Check out the notes (loj-notes)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/loj-notes
           path: loj-notes
           persist-credentials: false
       - name: Install Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
       - name: Install dependencies
@@ -81,9 +81,9 @@ jobs:
       - name: Build
         run: python -m loj_site.build --root . --out dist
       - name: Configure Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        uses: actions/configure-pages@v6.0.0
       - name: Upload site
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: dist
 
@@ -102,7 +102,7 @@ jobs:
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        uses: actions/deploy-pages@v5.0.1
 
   # A failed build or deploy on main opens an issue (or comments on the open one), so that the
   # failure is seen even when nobody watches the Actions tab (docs/policy.md「今の版」).

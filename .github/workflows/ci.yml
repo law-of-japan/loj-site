@@ -24,11 +24,11 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     steps:
       - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Check out the holiday law (19480720-law-178)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/19480720-law-178
           path: 19480720-law-178
@@ -37,7 +37,7 @@ jobs:
             versions
           persist-credentials: false
       - name: Check out the civil code (18960427-law-89)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/18960427-law-89
           path: 18960427-law-89
@@ -46,19 +46,19 @@ jobs:
             versions
           persist-credentials: false
       - name: Check out the registry (loj-registry)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/loj-registry
           path: loj-registry
           persist-credentials: false
       - name: Check out the notes (loj-notes)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7.0.1
         with:
           repository: law-of-japan/loj-notes
           path: loj-notes
           persist-credentials: false
       - name: Install Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
       - name: Install dependencies
