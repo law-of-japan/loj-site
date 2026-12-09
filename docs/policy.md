@@ -299,3 +299,4 @@
 |---|---|
 | [#18](https://github.com/law-of-japan/loj-site/issues/18) | 正式版で公開するドメインとURL。サイトマップを検索エンジンにどう知らせるか |
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
+| [#57](https://github.com/law-of-japan/loj-site/issues/57) | 施行日の確定した版に本文がない（`text.status: absent`）ときの見せ方。年表に出すか、手前の版を今の版と呼んでよいか |
