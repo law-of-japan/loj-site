@@ -101,14 +101,22 @@ def pending_revs(site: Site, laws: list[model.Law]) -> list[dict]:
     ページは古い版を今の条文として示したままになる。site.jsが日本時間の今日と比べて、知らせの帯を出す。
     """
     out = [{"date": r.date, "rev_id": r.id, "label": f"{law.title}の{dates.jp(r.date)}施行の版",
-            "href": site.cfg.url("laws", law.rid, "v", r.id)}
+            "href": rev_href(site, law, r)}
            for law in laws for r in law.future(site.today)]
     return sorted(out, key=lambda p: p["date"])
 
 
+def rev_href(site: Site, law: model.Law, rev: model.Rev) -> str | None:
+    """版へのリンク先。本文のない版は版ページがないので、改正ページ（なければリンクしない）とする。"""
+    if rev.has_text:
+        return site.cfg.url("laws", law.rid, "v", rev.id)
+    return site.cfg.url("laws", law.rid, "amendments", rev.relation["from"]["id"]) if rev.relation else None
+
+
 def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     base = ["laws", law.rid]
-    idx = law.confirmed and bool(law.revs)  # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる
+    # 今の条文まで揃い、載せる版がある法令だけ検索エンジンに載せる。今日の版の本文がない法令も載せない
+    idx = law.confirmed and bool(law.revs) and not law.gap
     cur = law.current
     amendments = [r for r in law.revs if r.relation]
     url = site.cfg.url
@@ -135,8 +143,9 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
                       prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
                       history=hist, here_id=model.here_in(hist, cur))
 
-    # 版ページと、版の中の条。施行日の確定しない版も、ここにだけ出す（docs/policy.md「施行日の確定しない版」）
-    for rev in law.revs + law.undated:
+    # 版ページと、版の中の条。施行日の確定しない版も、ここにだけ出す（docs/policy.md「施行日の確定しない版」）。
+    # 本文のない版には作らない（docs/policy.md「本文のない版」）
+    for rev in [r for r in law.revs if r.has_text] + law.undated:
         site.page("version.html", base + ["v", rev.id], False, **ctx, pending=pending, rev=rev,
                   text_sources=law.source_refs((rev.data.get("text") or {}).get("sources")))
         units = rev.units()
@@ -156,7 +165,7 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     for rev in amendments:
         rel = rev.relation
         site.page("amendment.html", base + ["amendments", rel["from"]["id"]], idx, **ctx, rev=rev, rel=rel,
-                  compare=model.compare_units(rev.prev, rev),
+                  compare=model.compare_units(rev.prev, rev) if rev.comparable else None,
                   evidence=law.source_refs(rel.get("evidence")),
                   promulgated=rel.get("promulgated") or {},
                   reason_sources=(rev.reason or {}).get("sources", []))
@@ -164,7 +173,8 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     # 日付で引く（引ける版がないときは作らない）
     if law.revs:
         site.page("at.html", base + ["at"], False, **ctx,
-                  table=[[r.date, r.id, r.name] for r in law.revs])
+                  # 4つ目は、本文のない版の施行日（site.jsの文に出す）。本文のある版ではNone
+                  table=[[r.date, r.id, r.name, None if r.has_text else dates.jp(r.date)] for r in law.revs])
 
 
 def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, dict]):

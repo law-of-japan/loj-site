@@ -64,10 +64,21 @@ class Rev:
     summary: str = ""
     changes: list[dict] = field(default_factory=list)
     name: str = ""                     # 版の名前（docs/policy.md「版の名前」。`revision_name`）
+    base: "Rev | None" = None          # 基礎の版（`basedOn`）。掲載する版にないときはNone
 
     @property
     def id(self) -> str:
         return self.data["id"]
+
+    @property
+    def has_text(self) -> bool:
+        """本文のある版か。本文のない版（`text.status: absent`）は版ページを作らない（docs/policy.md「本文のない版」）。"""
+        return hi.text_status(self.data) != "absent"
+
+    @property
+    def comparable(self) -> bool:
+        """前の版と本文を比べられるか。この版と、基礎の版・前の版のどちらにも本文がいる。"""
+        return bool(self.prev) and self.has_text and self.prev.has_text and (self.base or self.prev).has_text
 
     @property
     def undated(self) -> bool:
@@ -130,7 +141,7 @@ class Law:
     revs: list[Rev]
     unlisted: list
     undated: list[Rev]                 # 施行日の確定しない、本文のある版。版ページにだけ出す
-    latest: Rev | None                 # 収録した版のうち、今日までに施行された最後の版
+    latest: Rev | None                 # 掲載する版のうち、今日までに施行された最後の版。本文のない版のこともある
     repo_url: str
     commit: str | None
     coverage_date: str | None
@@ -143,7 +154,14 @@ class Law:
     @property
     def current(self) -> Rev | None:
         """今の条文とする版。収録を確認していない法令ではNone（docs/policy.md「収録を確認していない法令」）。"""
-        return self.latest if self.confirmed else None
+        if not self.confirmed or not self.latest or not self.latest.has_text:
+            return None
+        return self.latest
+
+    @property
+    def gap(self) -> Rev | None:
+        """今日までに施行された最後の版が本文のない版なら、その版（docs/policy.md「本文のない版」）。"""
+        return self.latest if self.latest and not self.latest.has_text else None
 
     @property
     def title(self) -> str:
@@ -154,8 +172,10 @@ class Law:
 
     @property
     def original_title(self) -> str:
-        """今日までに施行された最後の版の題名（原典の字体のまま）。そうした版がないときは空。"""
-        return self.latest.title if self.latest else ""
+        """今日までに施行された、本文のある最後の版の題名（原典の字体のまま）。そうした版がないときは空。"""
+        if not self.latest:
+            return ""
+        return next((r.title for r in reversed(self.revs[:self.latest.index + 1]) if r.has_text), "")
 
     @property
     def number(self) -> str:
@@ -230,6 +250,17 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
     notes = load_notes(notes_root, rid)
 
     def load_rev(data: dict, index: int) -> Rev:
+        if hi.text_status(data) == "absent":        # 本文のない版。版パッケージを読まない
+            rev = Rev(data, {}, [], {}, index=index)
+        else:
+            rev = load_text(data, index)
+        basis = data.get("basis") or []
+        if basis:
+            rev.relation = relations.get(basis[0].get("relation"))
+        rev.name = revision_name(rev, registry)
+        return rev
+
+    def load_text(data: dict, index: int) -> Rev:
         vdir = os.path.join(repo, "versions", data["id"])
         law = load_yaml(os.path.join(vdir, "law.yaml"))
 
@@ -240,12 +271,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         texts: dict[str, str] = {}
         for d in law.get("documents", []):
             texts[d["parent"]] = texts.get(d["parent"], "") + read(d["path"])
-        rev = Rev(data, law, read_version(law, read), texts, index=index)
-        basis = data.get("basis") or []
-        if basis:
-            rev.relation = relations.get(basis[0].get("relation"))
-        rev.name = revision_name(rev, registry)
-        return rev
+        return Rev(data, law, read_version(law, read), texts, index=index)
 
     revs: list[Rev] = []
     for i, data in enumerate(plan.listed):
@@ -257,15 +283,17 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
     for rev in revs:
         if not rev.prev:
             continue
-        base = next((r for r in revs if r.id == hi.based_on_id(rev.data)), rev.prev)
-        rev.changes = rev_changes(base, rev)
-        rev.summary = ch.summary(rev.changes)
+        rev.base = next((r for r in revs if r.id == hi.based_on_id(rev.data)), None)
+        # 本文のない版をまたいで比べない。別の版との差分を、この改正の変化として示さない（docs/policy.md「本文のない版」）
+        if rev.comparable:
+            rev.changes = rev_changes(rev.base or rev.prev, rev)
+            rev.summary = ch.summary(rev.changes)
         note = notes.get((rev.relation or {}).get("id"), {}) or notes.get(rev.id, {})
         if "headline" in note:
             rev.headline = {"text": note["headline"]["text"], "by": "notes",
                             "sources": note["headline"].get("sources", [])}
         else:
-            text = ch.headline(rev.changes)
+            text = ch.headline(rev.changes) if rev.comparable else ""
             if text:
                 rev.headline = {"text": text, "by": "machine", "sources": []}
             else:
@@ -429,17 +457,32 @@ def fold_same_rows(rows: list[dict]) -> list[dict]:
 
 
 def unit_history(law: Law, uid: str) -> list[dict]:
-    """番号（ノードID）で対応させた、その条の変遷。中身が変わった版だけを並べる。"""
-    out, last = [], None
+    """番号（ノードID）で対応させた、その条の変遷。中身が変わった版だけを並べる。
+
+    本文のない版は`unknown`（変わったか分からない）として並べ、その次の本文のある版は`resumed`（前の版と比べられない）
+    として並べる。本文のない版をまたいで「変わっていない」とは言わない（docs/policy.md「本文のない版」）。
+    条がその前にもその後にもないときは、どちらも並べない。
+    """
+    out, last, gaps = [], None, []
     for rev in law.revs:
+        if not rev.has_text:
+            gaps.append(rev)
+            continue
         u = rev.unit(uid)
         text = u.node.plain() if u else None
-        if text != last:
+        if gaps:
+            if text is not None or last is not None:
+                out += [{"rev": g, "state": "unknown", "present": False} for g in gaps]
+                out.append({"rev": rev, "state": "resumed", "present": text is not None})
+            gaps = []
+        elif text != last:
             state = "added" if last is None and text is not None else "deleted" if text is None else "changed"
             if rev.index == 0:
                 state = "enacted"
             out.append({"rev": rev, "state": state, "present": text is not None})
         last = text
+    if gaps and last is not None:
+        out += [{"rev": g, "state": "unknown", "present": False} for g in gaps]
     return out
 
 
