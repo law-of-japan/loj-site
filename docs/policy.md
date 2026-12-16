@@ -99,7 +99,7 @@
 - 設定を変えた後は、`robots.txt`と`sitemap.xml`がホストの直下に出るので、`robots.txt`の`Sitemap:`の行が効く。今の試作（`/loj-site/`の下）では効かない。
 - 一覧を`/laws/`に移すことと、設定（`config.json`の`origin`・`basePath`）を変えることは、Pagesにドメインを設定するときに同時に行う。
 - 次は2026-12-16に決めた（[#63](https://github.com/law-of-japan/loj-site/issues/63)）。
-  - ホストの名前に`www.`を付けない。`law-of-japan.org`を正とする。
+  - ホストの名前に`www.`を付けない。`law-of-japan.org`を正とする。`www.law-of-japan.org`にもDNSを設定し、`law-of-japan.org`へ転送する。`www.`を付けて来た人も読めるようにするためである。転送はGitHub Pagesに任せる。
   - 仕様サイト（今は`law-of-japan.github.io/loj-spec-site/`）は、`law-of-japan.org`のサブドメインに置く。サブドメインの名前は決めていない。
   - 入口のページは本リポジトリで作る。文言とリンク（仕様サイト・GitHubの組織・ガイドライン・`/laws/`等）は雛形と分けたファイルに置き、生成器を変えずに直せるようにする。LoJ全体の詳しい説明は[loj-repository-management-guideline](https://github.com/law-of-japan/loj-repository-management-guideline)に置き、入口のページはそこへリンクする。
     - 理由: GitHub Pagesは一つのドメインを一つのリポジトリから出すので、ホストの直下のページは本リポジトリの出力に入れることになる。別のリポジトリで作ると、ビルドで合わせる仕組みが要り、雛形も二か所で直すことになる。組織のPagesのリポジトリ（`law-of-japan.github.io`）にこのドメインを付けると、本サイトが`/loj-site/`の下に入る。説明を入口のページとガイドラインの二か所に持たないため、詳しい説明はガイドラインに置く。
