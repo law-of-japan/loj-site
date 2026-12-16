@@ -335,5 +335,5 @@
 
 | issue | 論点 |
 |---|---|
-| [#18](https://github.com/law-of-japan/loj-site/issues/18) | 公開するドメインの残り（[公開するドメイン](#公開するドメイン)）: 入口のページをどのリポジトリで作るか、`/about/`をサイト全体の説明にするか、仕様サイトの置き場所、`www.`の扱い、入口のページを本サイトの`sitemap.xml`に載せるか（別の`sitemap`にするか）、Search Console等に登録するか |
+| [#63](https://github.com/law-of-japan/loj-site/issues/63) | `law-of-japan.org`の入口のページとサイトの住み分け（[公開するドメイン](#公開するドメイン)）: 入口のページをどのリポジトリで作るか、`/about/`をサイト全体の説明にするか、仕様サイトの置き場所、`www.`の扱い、入口のページを本サイトの`sitemap.xml`に載せるか（別の`sitemap`にするか）、Search Console等に登録するか |
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
