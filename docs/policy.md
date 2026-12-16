@@ -98,6 +98,9 @@
 - 試作のURL（`https://law-of-japan.github.io/loj-site/…`）からの転送は、GitHub Pagesのカスタムドメインの転送に任せる。パスが同じなので、法令・版・条のリンクは同じページに着く。試作のトップページへのリンクは、新しい入口のページに着く。
 - 設定を変えた後は、`robots.txt`と`sitemap.xml`がホストの直下に出るので、`robots.txt`の`Sitemap:`の行が効く。今の試作（`/loj-site/`の下）では効かない。
 - 一覧を`/laws/`に移すことと、設定（`config.json`の`origin`・`basePath`）を変えることは、Pagesにドメインを設定するときに同時に行う。
+- 次は2026-12-16に決めた（[#63](https://github.com/law-of-japan/loj-site/issues/63)）。
+  - ホストの名前に`www.`を付けない。`law-of-japan.org`を正とする。
+  - 仕様サイト（今は`law-of-japan.github.io/loj-spec-site/`）は、`law-of-japan.org`のサブドメインに置く。サブドメインの名前は決めていない。
 
 ### 附則
 
@@ -345,5 +348,5 @@
 
 | issue | 論点 |
 |---|---|
-| [#63](https://github.com/law-of-japan/loj-site/issues/63) | `law-of-japan.org`の入口のページとサイトの住み分け（[公開するドメイン](#公開するドメイン)）: 入口のページをどのリポジトリで作るか、`/about/`をサイト全体の説明にするか、仕様サイトの置き場所、`www.`の扱い、入口のページを本サイトの`sitemap.xml`に載せるか（別の`sitemap`にするか） |
+| [#63](https://github.com/law-of-japan/loj-site/issues/63) | `law-of-japan.org`の入口のページとサイトの住み分け（[公開するドメイン](#公開するドメイン)）: 入口のページをどのリポジトリで作るか、`/about/`をサイト全体の説明にするか、入口のページを本サイトの`sitemap.xml`に載せるか（別の`sitemap`にするか） |
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
