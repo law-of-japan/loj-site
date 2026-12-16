@@ -88,6 +88,17 @@
 - `/laws/{Record ID}/`の直下の語（`text`・`amendments`・`v`・`at`）はサイトが決める。ノードIDは必ず`text/`の下に置き、サイトの語とぶつからないようにする。
 - 版ページ（`/laws/{Record ID}/v/{revision_id}/`）は、ある版に固定した参照先とする。後の改正があっても中身を変えない。
 
+### 公開するドメイン
+
+2026-12-16に決めた（[#18](https://github.com/law-of-japan/loj-site/issues/18)）。
+
+- ドメインは`law-of-japan.org`とする。本サイトはホストの直下に置き、パスは[URL](#url)の規則のまま変えない（`/laws/{Record ID}/…`・`/about/`）。
+- ホストのトップ（`/`）には、LoJ全体の入口のページを置く。今のトップページ（法令の一覧）は`/laws/`に移す。本書で「トップページ」と書いたものは、移した後は`/laws/`の一覧を指す。
+  - 理由: 法令のURLが`law-of-japan.org/laws/{Record ID}/`となり、読んで意味が分かる。`/laws/`は今ページのない階層なので、Record IDとぶつからない。サブドメイン（`laws.law-of-japan.org`等）に分けると`/laws/`と重なる。組織のPagesの下に置く（`law-of-japan.org/loj-site/`）と、リポジトリの名前が変わらない参照先のURLに残る。
+- 試作のURL（`https://law-of-japan.github.io/loj-site/…`）からの転送は、GitHub Pagesのカスタムドメインの転送に任せる。パスが同じなので、法令・版・条のリンクは同じページに着く。試作のトップページへのリンクは、新しい入口のページに着く。
+- `robots.txt`と`sitemap.xml`はホストの直下に出るので、`robots.txt`の`Sitemap:`の行が効く。
+- 一覧を`/laws/`に移すことと、設定（`config.json`の`origin`・`basePath`）を変えることは、Pagesにドメインを設定するときに同時に行う。
+
 ### 附則
 
 2026-12-06に決めた（[#2](https://github.com/law-of-japan/loj-site/issues/2)）。
@@ -324,5 +335,5 @@
 
 | issue | 論点 |
 |---|---|
-| [#18](https://github.com/law-of-japan/loj-site/issues/18) | 正式版で公開するドメインとURL。サイトマップを検索エンジンにどう知らせるか |
+| [#18](https://github.com/law-of-japan/loj-site/issues/18) | 公開するドメインの残り（[公開するドメイン](#公開するドメイン)）: 入口のページをどのリポジトリで作るか、`/about/`をサイト全体の説明にするか、仕様サイトの置き場所、`www.`の扱い、Search Console等に登録するか |
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
