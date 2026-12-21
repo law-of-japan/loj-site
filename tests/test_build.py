@@ -237,6 +237,9 @@ class HolidaySite(unittest.TestCase):
         self.assertIsNone(b.sample_source(self.laws, {"law": "18960427-law-89", "amendment": "20170616-law-63"}))
         self.assertIsNone(b.sample_source(self.laws, {"law": LAW, "amendment": "19000101-law-1"}))
         self.assertIsNone(b.sample_source(self.laws, None))
+        self.assertIsNone(b.sample_source(self.laws, {"law": LAW, "amendment": "20170616-law-63", "source": "src-none"}))
+        picked = b.sample_source(self.laws, {"law": LAW, "amendment": "20170616-law-63", "source": "src-kanpo-20170616"})
+        self.assertEqual(picked["locator"], "36頁 附則第十条")
 
     def test_about_page(self):
         """説明のページは検索エンジンに載せ、本文の字体を正本のまま示すことを書く（docs/policy.md「字体」）。"""

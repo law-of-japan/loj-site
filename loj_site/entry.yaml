@@ -36,6 +36,7 @@ sources:
   sample:
     law: 19480720-law-178
     amendment: 20170616-law-63
+    source: src-kanpo-20170616   # 改正の出典のうち、見本に出すもの（履歴マニフェストの sources の id）
   unverified: まだ確かめていないこと（官報の発行日と照合していない公布日、途中の改正までしか収録していない法令等）も、隠さずにそう示します。
 
 egov:

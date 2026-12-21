@@ -195,7 +195,10 @@ def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, d
 
 
 def sample_source(laws: list[model.Law], sample: dict | None) -> dict | None:
-    """入口のページに見本として示す原典の頁。`sample`の法令の、その改正法による改正の出典のうち、URLのある最初のもの。"""
+    """入口のページに見本として示す原典の頁。`sample`の法令の、その改正法による改正の出典のうち、URLのある最初のもの。
+
+    `sample.source`があれば、その出典（履歴マニフェストの`sources`のid）に限る。出典の並びが変わっても、同じ頁を出すためである。
+    """
     if not sample:
         return None
     law = next((l for l in laws if l.rid == sample.get("law")), None)
@@ -203,7 +206,8 @@ def sample_source(laws: list[model.Law], sample: dict | None) -> dict | None:
                None) if law else None
     if not rev:
         return None
-    return next((s for s in law.source_refs(rev.relation.get("evidence")) if s["uri"]), None)
+    refs = [r for r in rev.relation.get("evidence") or [] if not sample.get("source") or r.get("source") == sample["source"]]
+    return next((s for s in law.source_refs(refs) if s["uri"]), None)
 
 
 def build_entry(site: Site, laws: list[model.Law]):
