@@ -147,9 +147,15 @@ def changes(old_md: str, new_md: str, head: str = "", note: str = "") -> list[di
             pos[t[1]] = (last[0], i)
             last = pos[t[1]]
     out.sort(key=lambda c: pos[c["article"]])
+    # 両方の版の条を本文での順に並べた位置。概要で、間に変わっていない条を挟まない条を範囲にまとめるのに使う。
+    # 条の外の項と、範囲の削除条（第六十六条から第六十八条まで）は範囲にまとめない。
+    seq = {a: i for i, a in enumerate(sorted(pos, key=pos.get))}
     for c in out:
-        c["article"] = head + c["article"].split()[0] if c["article"] else (head or "本則")
+        a = c["article"]
+        c["seq"] = seq[a] if a and ":" not in (article_number(a) or ":") else None
+        c["article"] = head + a.split()[0] if a else (head or "本則")
         c["note"] = note
+        c["head"] = head
     return out
 
 
@@ -204,26 +210,62 @@ def headline(cs: list[dict]) -> str | None:
     return "、".join(parts) + "。"
 
 
-def summary(cs: list[dict]) -> str:
-    """概要: 条ごとに変わった単位の数（例: 第二条（追加2））。
+OPS = {"add": "追加", "replace": "変更", "delete": "削除"}
+RUN = 3             # 間に変わっていない条を挟まずに続く条がこれ以上あれば、範囲にまとめる
+FOLD = 10           # 改正ページで、概要の項目がこれより多ければ畳む
+
+
+def counts(ops: list[str]) -> str:
+    return "・".join(f"{OPS[o]}{ops.count(o)}" for o in OPS if o in ops)
+
+
+def summary_parts(cs: list[dict]) -> list[str]:
+    """概要の項目: 条ごとに変わった単位の数（例: 第二条（追加2））。
 
     附則が二つ以上あり、名前に区別の名前（`note`）を括弧で添えるときは、括弧を重ねず「：」で続ける
     （例: 附則（制定附則）：変更1）。
+    同じ組で、両方の版の本文の順で間に変わっていない条を挟まずに`RUN`以上続く条は、範囲にまとめ、
+    条の数と単位の数を添える（例: 第七百二十五条〜第千百四十六条（422か条、追加748））。範囲は位置によるもので、
+    条の同一性を示すものではない（#71）。
     """
-    by: dict[str, list[str]] = {}
-    noted: set[str] = set()
+    by: dict[str, dict] = {}
     for c in cs:
-        by.setdefault(where(c), []).append(c["op"])
-        if c.get("note"):
-            noted.add(where(c))
-    parts = []
-    for art, ops in by.items():
-        counts = {o: ops.count(o) for o in ("add", "replace", "delete") if o in ops}
-        text = "・".join(f"{ {'add': '追加', 'replace': '変更', 'delete': '削除'}[o]}{n}" for o, n in counts.items())
-        parts.append(f"{art}：{text}" if art in noted else f"{art}（{text}）")
-    return "、".join(parts)
+        e = by.setdefault(where(c), {"ops": [], "seq": c.get("seq"), "note": c.get("note", ""), "head": c.get("head", "")})
+        e["ops"].append(c["op"])
+    entries = list(by.items())
+    parts: list[str] = []
+    i = 0
+    while i < len(entries):
+        name, e = entries[i]
+        run = 1
+        while (e["seq"] is not None and not e["note"] and i + run < len(entries)
+               and entries[i + run][1]["seq"] == e["seq"] + run and not entries[i + run][1]["note"]
+               and entries[i + run][1]["head"] == e["head"]):
+            run += 1
+        if run >= RUN:
+            ops = [o for _, x in entries[i:i + run] for o in x["ops"]]
+            parts.append(f"{name}〜{entries[i + run - 1][0]}（{run}か条、{counts(ops)}）")
+            i += run
+            continue
+        parts.append(f"{name}：{counts(e['ops'])}" if e["note"] else f"{name}（{counts(e['ops'])}）")
+        i += 1
+    return parts
 
 
-def title_headline(name: str, summary: str) -> str:
-    """一言がないときに代える文: 改正法の題名と概要。概要が空なら（変わった単位を数えられないとき）括弧を付けない。"""
-    return f"{name}による改正" + (f"（{summary}）" if summary else "")
+def summary(cs: list[dict]) -> str:
+    """概要: `summary_parts`の項目を読点でつないだもの。"""
+    return "、".join(summary_parts(cs))
+
+
+def places(cs: list[dict]) -> int:
+    """変わった箇所（条、または条の外の項の組）の数。"""
+    return len({where(c) for c in cs})
+
+
+def title_headline(name: str, places: int) -> str:
+    """一言がないときに代える文: 改正法の題名と、変わった箇所の数。
+
+    概要そのものは付けない。大きな改正では長くなりすぎ、改正ページで「変わった箇所」と二度並ぶためである（#71）。
+    数が0なら（変わった単位を数えられないとき）括弧を付けない。
+    """
+    return f"{name}による改正" + (f"（{places}か所）" if places else "")

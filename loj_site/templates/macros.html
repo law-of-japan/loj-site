@@ -96,6 +96,15 @@
 {% endif %}
 {% endmacro %}
 
+{# 改正ページの概要（changes.summary_parts）。項目が`fold`より多ければ畳む（docs/policy.md「版の突き合わせ」、#71） #}
+{% macro change_summary(parts, fold) %}
+{% if parts|length > fold %}
+<details class="fold summary"><summary>変わった箇所（{{ parts|length }}項目）</summary><p>{{ parts|join("、") }}</p></details>
+{% elif parts %}
+<p class="summary">変わった箇所: {{ parts|join("、") }}</p>
+{% endif %}
+{% endmacro %}
+
 {% macro sources(refs) %}
 <ul class="sources">
 {% for s in refs %}

@@ -21,6 +21,16 @@ def law(rows: list[tuple[str, str, str]], para2: str = "") -> str:
     return "\n".join(out) + "\n"
 
 
+def arts(items: list[tuple[str, str]], para2: str = "") -> str:
+    """一項の条を並べた本文。`para2`があれば、最後の条に第二項を足す。"""
+    out = []
+    for n, text in items:
+        out += [f"## 第{n}条", "<!-- loj:paragraph number=1 -->", text, "<!-- loj:end-paragraph -->"]
+    if para2:
+        out += ["<!-- loj:paragraph number=2 -->", para2, "<!-- loj:end-paragraph -->"]
+    return "\n".join(out) + "\n"
+
+
 BASE = [("a", "元日", "一月一日"), ("b", "成人の日", "一月十五日")]
 
 
@@ -63,12 +73,51 @@ class Changes(unittest.TestCase):
         old = art("一", "削る。") + law(BASE) + art("三", "削る。") + art("四", "残す。")
         new = law(BASE[:1]) + art("四", "残す（改）。")
         cs = c.changes(old, new)
-        self.assertEqual(c.summary(cs), "第一条（削除1）、第二条（削除1）、第三条（削除1）、第四条（変更1）")
+        self.assertEqual([x["article"] for x in cs], ["第一条", "第二条", "第三条", "第四条"])
+        self.assertEqual([x["op"] for x in cs], ["delete", "delete", "delete", "replace"])
 
     def test_title_headline_without_summary(self):
-        self.assertEqual(c.title_headline("平成三十年法律第五十七号", "第二条（追加1）"),
-                         "平成三十年法律第五十七号による改正（第二条（追加1））")
-        self.assertEqual(c.title_headline("平成三十年法律第五十七号", ""), "平成三十年法律第五十七号による改正")
+        """題名による一言は、概要を付けず、変わった箇所の数だけを添える（#71）。"""
+        self.assertEqual(c.title_headline("平成三十年法律第五十七号", 422),
+                         "平成三十年法律第五十七号による改正（422か所）")
+        self.assertEqual(c.title_headline("平成三十年法律第五十七号", 0), "平成三十年法律第五十七号による改正")
+
+    def test_places(self):
+        cs = c.changes(arts([("一", "a")]), arts([("一", "b"), ("二", "c")], para2="d"))
+        self.assertEqual(c.places(cs), 2)
+
+    def test_consecutive_articles_make_a_range(self):
+        """間に変わっていない条を挟まずに続く条は、範囲にまとめる（#71）。"""
+        old = arts([("一", "a")])
+        new = arts([("一", "a"), ("二", "b"), ("三", "c"), ("四", "d")], para2="e")
+        cs = c.changes(old, new)
+        self.assertEqual(c.summary_parts(cs), ["第二条〜第四条（3か条、追加4）"])
+
+    def test_two_articles_stay_apart(self):
+        cs = c.changes(arts([("一", "a")]), arts([("一", "a"), ("二", "b"), ("三", "c")]))
+        self.assertEqual(c.summary(cs), "第二条（追加1）、第三条（追加1）")
+
+    def test_unchanged_article_breaks_a_range(self):
+        """変わっていない条を間に挟む条は、同じ範囲にまとめない。"""
+        names = ["一", "二", "三", "四", "五", "六", "七"]
+        old = arts([(n, "a") for n in names])
+        new = arts([(n, "a" if n == "四" else "b") for n in names])
+        cs = c.changes(old, new)
+        self.assertEqual(c.summary_parts(cs), ["第一条〜第三条（3か条、変更3）", "第五条〜第七条（3か条、変更3）"])
+
+    def test_deleted_article_between_breaks_a_range(self):
+        """古い版にだけある条も、間に挟まる条として数える。変わっていなければ範囲を切る。"""
+        old = arts([("一", "a"), ("二", "a"), ("三", "a"), ("四", "a")])
+        new = arts([("一", "b"), ("二", "b"), ("三", "a"), ("四", "b")])
+        self.assertEqual(c.summary(c.changes(old, new)), "第一条（変更1）、第二条（変更1）、第四条（変更1）")
+        new = arts([("一", "b"), ("二", "b"), ("四", "b")])
+        self.assertEqual(c.summary_parts(c.changes(old, new)), ["第一条〜第四条（4か条、変更3・削除1）"])
+
+    def test_range_does_not_cross_scopes(self):
+        """本則の条と附則の条は、番号が続いても同じ範囲にまとめない。"""
+        main = c.changes(arts([]), arts([("一", "a"), ("二", "b")]))
+        supp = c.changes(arts([]), arts([("三", "a"), ("四", "b")]), head="附則")
+        self.assertEqual(c.summary(main + supp), "第一条（追加1）、第二条（追加1）、附則第三条（追加1）、附則第四条（追加1）")
 
 
 def supp(*paras: str) -> str:
