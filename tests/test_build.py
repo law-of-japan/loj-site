@@ -1049,6 +1049,29 @@ CIVIL = "18960427-law-89"
 HAVE_CIVIL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CIVIL, "loj-registry"))
 
 
+class ChangeSummaryMacro(unittest.TestCase):
+    """改正ページの概要（macros.htmlの`change_summary`）。項目が多ければ畳む（#71）。"""
+
+    def render(self, parts: list[str], fold: int = 3) -> str:
+        site = b.Site(b.Config("https://example.org", "/base", "テスト", []), tempfile.gettempdir(), dt.date(2026, 12, 6))
+        return site.env.from_string('{% import "macros.html" as m %}{{ m.change_summary(parts, fold) }}').render(
+            parts=parts, fold=fold)
+
+    def test_few_parts_inline(self):
+        html = self.render(["第一条（追加1）", "第三条（変更1）"])
+        self.assertIn('<p class="summary">変わった箇所: 第一条（追加1）、第三条（変更1）</p>', html)
+        self.assertNotIn("<details", html)
+
+    def test_many_parts_folded(self):
+        parts = [f"第{n}条（変更1）" for n in "一三五七"]
+        html = self.render(parts)
+        self.assertIn('<details class="fold summary"><summary>変わった箇所（4項目）</summary>', html)
+        self.assertIn("第一条（変更1）、第三条（変更1）、第五条（変更1）、第七条（変更1）", html)
+
+    def test_no_parts(self):
+        self.assertEqual(self.render([]).strip(), "")
+
+
 @unittest.skipUnless(HAVE_CIVIL, "民法・登録台帳のcheckoutがない")
 class CivilCodeSite(unittest.TestCase):
     """民法の正本で、収録を確認していない法令として、版を版ページにだけ出すことを確かめる。
@@ -1122,6 +1145,16 @@ class CivilCodeSite(unittest.TestCase):
         named = [t for t in trails if t]
         self.assertTrue(named)
         self.assertEqual([i for t in named for i in t.split(" ") if i not in ids], [])
+
+    def test_large_amendment_summary_is_short(self):
+        """条を422加えた改正の一言と概要が、条を一つずつ並べず短いことを確かめる（#71）。"""
+        lead = self.read("amendments", "rbxfmts7nw")
+        lead = lead[lead.index('<section class="block lead">'):]
+        lead = lead[:lead.index("</section>")]
+        self.assertIn("民法第四編第五編（明治三十一年法律第九号）による改正（422か所）", lead)
+        self.assertIn("変わった箇所: 第七百二十五條〜第千百四十六條（422か条、", lead)
+        self.assertLess(len(lead), 600)
+        self.assertEqual(lead.count("第七百二十六條"), 0)
 
     def test_unit_paths_have_no_colon(self):
         """Windowsで生成が止まらないよう、ページを作る単位のノードIDに`:`（範囲の削除条）がないことを確かめる。

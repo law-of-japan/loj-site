@@ -61,7 +61,7 @@ class Rev:
     relation: dict | None = None
     headline: dict | None = None       # {text, by: notes|machine|title, sources}
     reason: dict | None = None
-    summary: str = ""
+    summary: list[str] = field(default_factory=list)   # 概要の項目（changes.summary_parts）
     changes: list[dict] = field(default_factory=list)
     name: str = ""                     # 版の名前（docs/policy.md「版の名前」。`revision_name`）
     base: "Rev | None" = None          # 基礎の版（`basedOn`）。掲載する版にないときはNone
@@ -287,7 +287,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         # 本文のない版をまたいで比べない。別の版との差分を、この改正の変化として示さない（docs/policy.md「本文のない版」）
         if rev.comparable:
             rev.changes = rev_changes(rev.base or rev.prev, rev)
-            rev.summary = ch.summary(rev.changes)
+            rev.summary = ch.summary_parts(rev.changes)
         note = notes.get((rev.relation or {}).get("id"), {}) or notes.get(rev.id, {})
         if "headline" in note:
             rev.headline = {"text": note["headline"]["text"], "by": "notes",
@@ -297,7 +297,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
             if text:
                 rev.headline = {"text": text, "by": "machine", "sources": []}
             else:
-                text = ch.title_headline(amending_label(rev.relation, registry), rev.summary)
+                text = ch.title_headline(amending_label(rev.relation, registry), ch.places(rev.changes))
                 rev.headline = {"text": text, "by": "title", "sources": []}
         if "reason" in note:
             rev.reason = note["reason"]

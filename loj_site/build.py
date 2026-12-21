@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
-from . import dates, model
+from . import changes, dates, model
 from .document import outline, to_kanji
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,7 +170,7 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
                   compare=model.compare_units(rev.prev, rev) if rev.comparable else None,
                   evidence=law.source_refs(rel.get("evidence")),
                   promulgated=rel.get("promulgated") or {},
-                  reason_sources=(rev.reason or {}).get("sources", []))
+                  reason_sources=(rev.reason or {}).get("sources", []), summary_fold=changes.FOLD)
 
     # 日付で引く（引ける版がないときは作らない）
     if law.revs:
