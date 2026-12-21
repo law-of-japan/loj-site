@@ -386,6 +386,7 @@ table.list th { background: var(--surface); color: var(--ink-strong); }
 .law-name { font-size: var(--font-size-20); font-weight: 700; display: block; }
 .law-list .sub { display: block; }
 .btn.entry-action { display: inline-flex; align-items: center; font-size: var(--font-size-18); text-decoration: none; }
+@media (hover: hover) { .btn.entry-action:hover { text-decoration: underline; } }  /* same cue as .btn:hover */
 .entry-question { display: block; font-weight: 700; }
 ul.plain { padding-left: 1.25em; }
 
