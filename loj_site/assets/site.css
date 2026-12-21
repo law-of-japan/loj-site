@@ -385,6 +385,8 @@ table.list th { background: var(--surface); color: var(--ink-strong); }
 .law-list li { padding: 0.75em 0; border-bottom: 1px solid var(--rule); }
 .law-name { font-size: var(--font-size-20); font-weight: 700; display: block; }
 .law-list .sub { display: block; }
+.btn.entry-action { display: inline-flex; align-items: center; font-size: var(--font-size-18); text-decoration: none; }
+.entry-question { display: block; font-weight: 700; }
 ul.plain { padding-left: 1.25em; }
 
 /* date lookup */

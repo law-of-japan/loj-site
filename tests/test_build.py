@@ -192,10 +192,49 @@ class HolidaySite(unittest.TestCase):
         foot = entry.split('<footer class="site-foot">')[1]
         self.assertIn("原典ではなく、公式なものでもありません。", foot)
         self.assertNotIn("今の条文は", foot)
+        self.assertIn('<p class="sub">公式なものではありません。</p>', entry)
         listing = self.read("laws", "index.html")
         self.assertIn(f'href="/base/laws/{LAW}/"', listing)
         # 本サイトのページの名前（左上）は、入口のページでなく法令の一覧へ戻る
         self.assertIn('<a class="brand" href="/base/laws/">テスト</a>', self.read("laws", LAW, "index.html"))
+
+    def test_entry_examples_resolve(self):
+        """入口のページの実例（entry.yamlのpath）は、作ったページと、その中の見出し（fragment）を指す（#68）。"""
+        entry = model.load_yaml(os.path.join(HERE, "..", "loj_site", "entry.yaml"))
+        links = [entry["action"]] + entry["examples"]["items"]
+        self.assertTrue(entry["examples"]["items"])
+        html = self.read("index.html")
+        for link in links:
+            with self.subTest(path=link["path"]):
+                target = os.path.join(self.out, *link["path"].split("/"), "index.html")
+                self.assertTrue(os.path.isfile(target))
+                href = f'/base/{link["path"]}/' + (f'#{link["fragment"]}' if link.get("fragment") else "")
+                self.assertIn(f'href="{href}"', html)
+                if link.get("fragment"):
+                    with open(target, encoding="utf-8") as f:
+                        self.assertIn(f'id="{link["fragment"]}"', f.read())
+
+    def test_entry_sources_and_laws(self):
+        """入口のページの見本の頁と、法令の一覧は正本から作る。今日の日付で変わることは載せない（#68）。"""
+        html = self.read("index.html")
+        sources = html[html.index('id="sources"'):html.index('id="egov"')]
+        self.assertIn('href="https://www.kanpo.go.jp/old/20170616/20170616g00128/pdf/20170616g001280036.pdf"', sources)
+        self.assertIn("官報 号外第128号 平成29年6月16日", sources)
+        laws = html[html.index('id="laws"'):html.index('id="planned"')]
+        self.assertIn("<h3>収録した法令</h3>", laws)
+        self.assertIn(f'<a class="law-name" href="/base/laws/{LAW}/">国民の祝日に関する法律</a>', laws)
+        self.assertNotIn("版の記録だけの法令", laws)   # この試験の設定は祝日法だけ
+        self.assertNotIn("今の条文:", laws)
+        self.assertNotIn("data-pending", html)
+        help_ = html[html.index('id="help"'):html.index('id="dev"')]
+        self.assertIn('href="https://github.com/law-of-japan/loj-site/issues/new?template=report.yml">誤りを知らせる</a>',
+                      help_)
+
+    def test_entry_sample_without_law(self):
+        """見本の法令を載せない設定では、見本の頁を出さない。"""
+        self.assertIsNone(b.sample_source(self.laws, {"law": "18960427-law-89", "amendment": "20170616-law-63"}))
+        self.assertIsNone(b.sample_source(self.laws, {"law": LAW, "amendment": "19000101-law-1"}))
+        self.assertIsNone(b.sample_source(self.laws, None))
 
     def test_about_page(self):
         """説明のページは検索エンジンに載せ、本文の字体を正本のまま示すことを書く（docs/policy.md「字体」）。"""
@@ -1043,6 +1082,18 @@ class CivilCodeSite(unittest.TestCase):
         self.assertEqual([u for u in self.site.sitemap if f"/laws/{CIVIL}/" in u], [])
         with open(os.path.join(self.out, "laws", CIVIL, "index.html"), encoding="utf-8") as f:
             self.assertIn('<meta name="robots" content="noindex">', f.read())
+
+    def test_entry_lists_as_partial(self):
+        """入口のページでは、収録した法令でなく、版の記録だけの法令に並べ、記録した最後の版の施行日を示す（#68）。"""
+        with open(os.path.join(self.out, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        laws = html[html.index('id="laws"'):html.index('id="planned"')]
+        self.assertNotIn("<h3>収録した法令</h3>", laws)
+        self.assertIn("<h3>版の記録だけの法令</h3>", laws)
+        self.assertIn(f'<a class="law-name" href="/base/laws/{CIVIL}/">民法</a>', laws)
+        self.assertIn("1898年（明治31年）7月16日施行の版まで", laws)
+        # 見本の法令（祝日法）を載せない設定なので、見本の頁は出さない
+        self.assertNotIn('class="sources"', html[html.index('id="sources"'):html.index('id="egov"')])
 
     def test_site_js_marks_of_division_band(self):
         """site.jsの使う帯の印。tests/test_site_js.pyの試験のページはこれと同じ印で作る。"""

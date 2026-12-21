@@ -1,19 +1,84 @@
-# 入口のページ（/）の文言とリンク。生成器を変えずに直せるよう、雛形と分けてここに置く（docs/policy.md「公開するドメイン」）。
-# LoJ全体の詳しい説明は loj-repository-management-guideline に置き、ここではそこへリンクするだけにする。
+# 入口のページ（/）の文言とリンク。生成器を変えずに直せるよう、雛形と分けてここに置く（docs/policy.md「入口のページ」）。
+# LoJ全体の詳しい説明は loj-repository-management-guideline に置き、ここでは要約とリンクだけにする。
 # リンクは、本サイトのページなら path（basePathからのパス）、外のページなら url で書く。
+# path のリンク先があることは tests/test_build.py が確かめる。
+# 収録している法令の一覧は、ここに書かず、config.json と正本から作る。
 title: LoJ（Law of Japan）
-lead: 日本の法令の本文を、官報等の原典で確かめて記録し、使いやすくするための取り組みです。公式なものではありません。
-links:
-  - label: 法令を読む
-    path: laws
-    note: 原典で確かめた法令の本文と、その改正の移り変わりを読めます（試作）。
-  - label: LoJの仕様
-    url: https://spec.law-of-japan.org/
-    note: 記録した法令の本文（正本）の形と意味を定める仕様です。
-  - label: このプロジェクトについて
-    url: https://github.com/law-of-japan/loj-repository-management-guideline
-    note: 目的、ライセンス、注意事項、参加のしかたをまとめています。
-  - label: GitHub
-    url: https://github.com/law-of-japan
-    note: 法令ごとのリポジトリと、サイト・仕様を作る仕組みがあります。
+lead: 日本の法令が「いつ・どう・なぜ」変わったかを、官報等の原典にさかのぼって確かめられるようにする取り組みです。
+action:
+  label: 法令を読む
+  path: laws
+official: 公式なものではありません。
+# 下部に出す一文（docs/policy.md「入口のページ」）
 notice: 原典ではなく、公式なものでもありません。最終的な確認は、官報等の公式な資料で行ってください。
+
+# 何ができるか。機能の説明より、問いの形の実例で示す
+examples:
+  heading: こんなことを確かめられます
+  items:
+    - question: 天皇誕生日が12月23日から2月23日に変わったのは、いつ、どの法律によるか
+      label: 祝日法の平成29年の改正（改正前と改正後の対照）
+      path: laws/19480720-law-178/amendments/20170616-law-63
+    - question: ある日に、国民の祝日は何だったか
+      label: 祝日法を日付で引く
+      path: laws/19480720-law-178/at
+    - question: 国民の祝日を定める第2条は、どう変わってきたか
+      label: 祝日法第2条の変遷
+      path: laws/19480720-law-178/text/main/article/2
+      fragment: history
+
+# 原典まで確かめられること。見本の頁は、sample の改正の出典（正本）から作る
+sources:
+  heading: 原典の頁まで確かめられます
+  text: 本文と改正は、官報等の原典の頁で確かめて記録し、各ページの「出典」に示しています。たとえば、天皇誕生日を2月23日に移した改正の出典は、次の頁です。
+  sample:
+    law: 19480720-law-178
+    amendment: 20170616-law-63
+  unverified: まだ確かめていないこと（官報の発行日と照合していない公布日、途中の改正までしか収録していない法令等）も、隠さずにそう示します。
+
+egov:
+  heading: e-Gov法令検索との関係
+  text: 今の条文を読むなら、デジタル庁のe-Gov法令検索で足ります。LoJでは、その条文がいつ・どう・なぜ今の形になったかを読めます。
+  link:
+    label: e-Gov法令検索
+    url: https://laws.e-gov.go.jp/
+
+# 載せている法令（一覧は生成器が作る）。制定から今まで鎖のつながった法令だけを「収録した」と数える
+laws:
+  heading: 載せている法令
+  complete:
+    heading: 収録した法令
+    text: 制定から今まで、すべての版がつながっている法令です。
+  partial:
+    heading: 版の記録だけの法令
+    text: 制定から途中の版までだけを記録している法令です。収録した法令には数えず、どの版も今の条文としては示していません。
+
+planned:
+  heading: これから収録する法令
+  text: 次は「国のかたち」の束として、次の法令を収録する予定です。予定は変わることがあります。
+  items:
+    - 皇室典範
+    - 日本国憲法
+    - 元号法、国旗及び国歌に関する法律
+
+help:
+  heading: 手伝う
+  report:
+    label: 誤りを知らせる
+    note: 本文・要約・表示の誤りを見つけたら、知らせてください。GitHubのアカウントが要ります。
+  kanpo:
+    label: 官報の頁を集める
+    note: 図書館で古い官報の頁を印刷・撮影する作業です。gitも法律の知識も要りません。頼む頁の一覧を用意したら、ここに載せます。
+
+dev:
+  heading: 作る人向け
+  links:
+    - label: LoJの仕様
+      url: https://spec.law-of-japan.org/
+      note: 記録した法令の本文（正本）の形と意味を定める仕様です。
+    - label: このプロジェクトについて
+      url: https://github.com/law-of-japan/loj-repository-management-guideline
+      note: めざすもの、ライセンス、注意事項、参加のしかたをまとめています。
+    - label: GitHub
+      url: https://github.com/law-of-japan
+      note: 法令ごとのリポジトリと、サイト・仕様を作る仕組みがあります。

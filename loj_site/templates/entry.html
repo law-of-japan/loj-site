@@ -1,18 +1,108 @@
 {% extends "base.html" %}
-{# 入口のページ（/）。LoJ全体の入口で、文言とリンクは loj_site/entry.yaml にある（docs/policy.md「公開するドメイン」）。 #}
+{# 入口のページ（/）。LoJ全体の入口で、載せる中身と順は docs/policy.md の「入口のページ」による。
+   文言とリンクは loj_site/entry.yaml にある。収録している法令の一覧（complete・partial）と見本の頁（sample）は正本から作る。 #}
+{% macro href(link) %}{{ u(link.path) if link.path else link.url }}{% if link.fragment %}#{{ link.fragment }}{% endif %}{% endmacro %}
 {% block title %}{{ entry.title }}{% endblock %}
 {% block description %}{{ entry.lead }}{% endblock %}
 {% block brand %}<a class="brand" href="{{ u() }}">LoJ</a>{% endblock %}
 {% block main %}
 <header class="page-head">
   <h1>{{ entry.title }}</h1>
-  <p class="sub">{{ entry.lead }}</p>
+  <p class="headline-big">{{ entry.lead }}</p>
+  <p><a class="btn primary entry-action" href="{{ href(entry.action) }}">{{ entry.action.label }}</a></p>
+  <p class="sub">{{ entry.official }}</p>
 </header>
-<section class="block">
+
+{% if entry.examples['items'] %}
+<section class="block" id="examples">
+  <h2>{{ entry.examples.heading }}</h2>
   <ul class="law-list">
-  {% for link in entry.links %}
+  {% for ex in entry.examples['items'] %}
     <li>
-      <a class="law-name" href="{{ u(link.path) if link.path else link.url }}">{{ link.label }}</a>
+      <span class="entry-question">{{ ex.question }}</span>
+      <a href="{{ href(ex) }}">{{ ex.label }}</a>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="block" id="sources">
+  <h2>{{ entry.sources.heading }}</h2>
+  <p>{{ entry.sources.text }}</p>
+  {% if sample %}
+  <ul class="sources">
+    <li><a class="ext" href="{{ sample.uri }}" rel="noopener">{{ sample.title }}</a>{% if sample.locator %}<span class="loc">（{{ sample.locator }}）</span>{% endif %}</li>
+  </ul>
+  {% endif %}
+  <p>{{ entry.sources.unverified }}</p>
+</section>
+
+<section class="block" id="egov">
+  <h2>{{ entry.egov.heading }}</h2>
+  <p>{{ entry.egov.text }}</p>
+  <p><a class="ext" href="{{ href(entry.egov.link) }}" rel="noopener">{{ entry.egov.link.label }}</a></p>
+</section>
+
+<section class="block" id="laws">
+  <h2>{{ entry.laws.heading }}</h2>
+  {% if complete %}
+  <h3>{{ entry.laws.complete.heading }}</h3>
+  <p>{{ entry.laws.complete.text }}</p>
+  <ul class="law-list">
+  {% for law in complete %}
+    <li>
+      <a class="law-name" href="{{ u('laws', law.rid) }}">{{ law.title }}</a>
+      <span class="sub">{{ law.number }}</span>
+      <span class="sub">制定と改正{{ law.revs|selectattr('relation')|list|length }}件の版</span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  {% if partial %}
+  <h3>{{ entry.laws.partial.heading }}</h3>
+  <p>{{ entry.laws.partial.text }}</p>
+  <ul class="law-list">
+  {% for law in partial %}
+    {% set last = law.revs|selectattr('has_text')|list|last %}
+    <li>
+      <a class="law-name" href="{{ u('laws', law.rid) }}">{{ law.title }}</a>
+      <span class="sub">{{ law.number }}</span>
+      {% if last %}<span class="sub">{{ jp(last.date) }}施行の版まで</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="block" id="planned">
+  <h2>{{ entry.planned.heading }}</h2>
+  <p>{{ entry.planned.text }}</p>
+  <ul>
+  {% for name in entry.planned['items'] %}<li>{{ name }}</li>{% endfor %}
+  </ul>
+</section>
+
+<section class="block" id="help">
+  <h2>{{ entry.help.heading }}</h2>
+  <ul class="law-list">
+    <li>
+      <a class="law-name" href="{{ cfg.report_url }}">{{ entry.help.report.label }}</a>
+      <span class="sub">{{ entry.help.report.note }}</span>
+    </li>
+    <li>
+      <span class="law-name">{{ entry.help.kanpo.label }}</span>
+      <span class="sub">{{ entry.help.kanpo.note }}</span>
+    </li>
+  </ul>
+</section>
+
+<section class="block" id="dev">
+  <h2>{{ entry.dev.heading }}</h2>
+  <ul class="law-list">
+  {% for link in entry.dev.links %}
+    <li>
+      <a class="law-name" href="{{ href(link) }}">{{ link.label }}</a>
       <span class="sub">{{ link.note }}</span>
     </li>
   {% endfor %}

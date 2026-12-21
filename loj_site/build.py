@@ -194,6 +194,37 @@ def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, d
                   label=model.amending_label(items[0][1].relation, registry))
 
 
+def sample_source(laws: list[model.Law], sample: dict | None) -> dict | None:
+    """入口のページに見本として示す原典の頁。`sample`の法令の、その改正法による改正の出典のうち、URLのある最初のもの。"""
+    if not sample:
+        return None
+    law = next((l for l in laws if l.rid == sample.get("law")), None)
+    rev = next((r for r in law.revs if r.relation and r.relation["from"]["id"] == sample.get("amendment")),
+               None) if law else None
+    if not rev:
+        return None
+    return next((s for s in law.source_refs(rev.relation.get("evidence")) if s["uri"]), None)
+
+
+def build_entry(site: Site, laws: list[model.Law]):
+    """入口のページ（/）。LoJ全体の入口で、文言とリンクは entry.yaml にある（docs/policy.md「入口のページ」）。
+
+    収録している法令の一覧は、鎖のそろった法令と、途中の版までの記録だけの法令に分けて、正本から作る。
+    今日の日付で中身が変わることは載せない（まだ施行されていない改正、今の条文の版）。
+    """
+    entry = model.load_yaml(os.path.join(HERE, "entry.yaml"))
+    # 実例は、作ったページを指すものだけ出す（実例の法令を載せない設定で、壊れたリンクを出さないため）。
+    # 公開の設定で全部が出ることは tests/test_build.py が確かめる
+    examples = entry.get("examples")
+    if examples:
+        examples["items"] = [ex for ex in examples.get("items") or []
+                             if os.path.isfile(os.path.join(site.out, *ex["path"].split("/"), "index.html"))]
+    listed = [l for l in laws if l.revs]
+    site.page("entry.html", [], True, entry=entry, site_label=entry["title"],
+              complete=[l for l in listed if l.confirmed], partial=[l for l in listed if not l.confirmed],
+              sample=sample_source(laws, entry.get("sources", {}).get("sample")))
+
+
 def build(root: str, out: str, cfg: Config, today: dt.date):
     registry = load_registry(root)
     notes = os.path.join(root, "loj-notes")
@@ -210,9 +241,7 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
     build_amending_laws(site, laws, registry)
     # 法令の一覧（/laws/）が今日で示し分けるのは、収録を確認した法令の今の条文だけ（docs/policy.md「今の版」）
     site.page("laws.html", ["laws"], True, laws=laws, pending=pending_revs(site, [l for l in laws if l.confirmed]))
-    # 入口のページ（/）はLoJ全体の入口。文言とリンクは entry.yaml にある（docs/policy.md「公開するドメイン」）
-    entry = model.load_yaml(os.path.join(HERE, "entry.yaml"))
-    site.page("entry.html", [], True, entry=entry, site_label=entry["title"])
+    build_entry(site, laws)
     site.page("about.html", ["about"], True)
 
     for name in ("site.css", "site.js"):
