@@ -31,6 +31,7 @@
   <h2>{{ entry.sources.heading }}</h2>
   <p>{{ entry.sources.text }}</p>
   {% if sample %}
+  <p>{{ entry.sources.sample_intro }}</p>
   <ul class="sources">
     <li><a class="ext" href="{{ sample.uri }}" rel="noopener">{{ sample.title }}</a>{% if sample.locator %}<span class="loc">（{{ sample.locator }}）</span>{% endif %}</li>
   </ul>
@@ -54,7 +55,7 @@
     <li>
       <a class="law-name" href="{{ u('laws', law.rid) }}">{{ law.title }}</a>
       <span class="sub">{{ law.number }}</span>
-      <span class="sub">制定と改正{{ law.revs|selectattr('relation')|list|length }}件の版</span>
+      <span class="sub">改正{{ law.revs|selectattr('relation')|list|length }}件を記録</span>
     </li>
   {% endfor %}
   </ul>

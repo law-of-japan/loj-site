@@ -220,8 +220,10 @@ class HolidaySite(unittest.TestCase):
         sources = html[html.index('id="sources"'):html.index('id="egov"')]
         self.assertIn('href="https://www.kanpo.go.jp/old/20170616/20170616g00128/pdf/20170616g001280036.pdf"', sources)
         self.assertIn("官報 号外第128号 平成29年6月16日", sources)
+        self.assertIn("たとえば、天皇誕生日を2月23日に移した改正の出典は、次の頁です。", sources)
         laws = html[html.index('id="laws"'):html.index('id="planned"')]
         self.assertIn("<h3>収録した法令</h3>", laws)
+        self.assertIn("改正11件を記録", laws)
         self.assertIn(f'<a class="law-name" href="/base/laws/{LAW}/">国民の祝日に関する法律</a>', laws)
         self.assertNotIn("版の記録だけの法令", laws)   # この試験の設定は祝日法だけ
         self.assertNotIn("今の条文:", laws)
@@ -1093,7 +1095,10 @@ class CivilCodeSite(unittest.TestCase):
         self.assertIn(f'<a class="law-name" href="/base/laws/{CIVIL}/">民法</a>', laws)
         self.assertIn("1898年（明治31年）7月16日施行の版まで", laws)
         # 見本の法令（祝日法）を載せない設定なので、見本の頁は出さない
-        self.assertNotIn('class="sources"', html[html.index('id="sources"'):html.index('id="egov"')])
+        sources = html[html.index('id="sources"'):html.index('id="egov"')]
+        self.assertNotIn('class="sources"', sources)
+        self.assertNotIn("たとえば", sources)        # 見本を導く文も出さない
+        self.assertIn("各ページの「出典」に示しています。", sources)
 
     def test_site_js_marks_of_division_band(self):
         """site.jsの使う帯の印。tests/test_site_js.pyの試験のページはこれと同じ印で作る。"""
