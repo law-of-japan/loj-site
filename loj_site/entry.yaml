@@ -8,7 +8,7 @@ links:
     path: laws
     note: 原典で確かめた法令の本文と、その改正の移り変わりを読めます（試作）。
   - label: LoJの仕様
-    url: https://law-of-japan.github.io/loj-spec-site/
+    url: https://spec.law-of-japan.org/
     note: 記録した法令の本文（正本）の形と意味を定める仕様です。
   - label: このプロジェクトについて
     url: https://github.com/law-of-japan/loj-repository-management-guideline

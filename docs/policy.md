@@ -100,7 +100,8 @@
 - 一覧を`/laws/`に移すことと、設定（`config.json`の`origin`・`basePath`）を変えることは、Pagesにドメインを設定するときに同時に行う。
 - 次は2026-12-16に決めた（[#63](https://github.com/law-of-japan/loj-site/issues/63)）。
   - ホストの名前に`www.`を付けない。`law-of-japan.org`を正とする。`www.law-of-japan.org`にもDNSを設定し、`law-of-japan.org`へ転送する。`www.`を付けて来た人も読めるようにするためである。転送はGitHub Pagesに任せる。
-  - 仕様サイト（今は`law-of-japan.github.io/loj-spec-site/`）は、`law-of-japan.org`のサブドメインに置く。サブドメインの名前は決めていない。
+  - 仕様サイト（loj-spec-site）は、`law-of-japan.org`のサブドメイン`spec.law-of-japan.org`に置く。名前は2026-12-21に決めた。
+    - 理由: 載せるのはLoJの規範仕様（loj-spec）だけで、名前が中身とリポジトリの名前に合う。`docs.`は、ガイドライン等の説明も入るように見え、広すぎる。
   - 入口のページは本リポジトリで作る。文言とリンク（仕様サイト・GitHubの組織・ガイドライン・`/laws/`等）は雛形と分けたファイルに置き、生成器を変えずに直せるようにする。LoJ全体の詳しい説明は[loj-repository-management-guideline](https://github.com/law-of-japan/loj-repository-management-guideline)に置き、入口のページはそこへリンクする。
     - 理由: GitHub Pagesは一つのドメインを一つのリポジトリから出すので、ホストの直下のページは本リポジトリの出力に入れることになる。別のリポジトリで作ると、ビルドで合わせる仕組みが要り、雛形も二か所で直すことになる。組織のPagesのリポジトリ（`law-of-japan.github.io`）にこのドメインを付けると、本サイトが`/loj-site/`の下に入る。説明を入口のページとガイドラインの二か所に持たないため、詳しい説明はガイドラインに置く。
   - 入口のページは本サイトの`sitemap.xml`に載せる（[検索エンジン](#検索エンジン)）。別の`sitemap`は作らない。
@@ -304,7 +305,7 @@
 
 - 色は、デジタル庁デザインシステム（DADS）のトークンを参照する。明るい配色と暗い配色の両方を用意し、文字と背景の組のコントラストを試験で確かめる。
 - 配色は、はじめはシステム（OSやブラウザ）の設定に従う。上部の配色の切替ボタン（暗い配色のときは太陽、明るい配色のときは三日月のアイコン）で、明るい配色と暗い配色を入れ替えられる。ボタンと振る舞いは[loj-spec-site](https://github.com/law-of-japan/loj-spec-site)と揃える。ボタンには文字を出さず、アイコンだけを出す（ボタンの名前はaria-labelで読み上げる）。
-  - 選んだ配色は、そのブラウザに覚えておき（`localStorage`の`loj-theme`）、ほかのページでも使う。鍵がloj-spec-siteと同じなので、両サイトを同じオリジン（GitHub Pagesの`law-of-japan.github.io`等）で公開していれば、選んだ配色が共通になる。覚えておけないブラウザでは、そのページの間だけ使う。
+  - 選んだ配色は、そのブラウザに覚えておき（`localStorage`の`loj-theme`）、ほかのページでも使う。鍵はloj-spec-siteと同じだが、本サイト（`law-of-japan.org`）と仕様サイト（`spec.law-of-japan.org`）はオリジンが違うので、選んだ配色は共通にならない。覚えておけないブラウザでは、そのページの間だけ使う。
   - ボタンはJavaScriptで動くので、JavaScriptが動かないときは出さない。そのときもシステムの設定には従う。
   - 印刷は、どちらを選んでいても明るい配色とする。
 
