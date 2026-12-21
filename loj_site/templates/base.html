@@ -1,9 +1,12 @@
 <!DOCTYPE html>
+{# 入口のページ（/）はLoJ全体のページなので、本サイトの名前の代わりに site_label を使う #}
+{% set site_label = site_label or cfg.site_name %}
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% endblock %} | {{ cfg.site_name }}</title>
+{% set page_title = self.title()|trim %}
+<title>{{ page_title }}{% if page_title != site_label %} | {{ site_label }}{% endif %}</title>
 {% if noindex %}
 <meta name="robots" content="noindex">
 {% endif %}
@@ -15,7 +18,7 @@
 {% if description %}
 <meta name="description" content="{{ description }}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="{{ cfg.site_name }}">
+<meta property="og:site_name" content="{{ site_label }}">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="{{ self.title()|trim }}">
 <meta property="og:description" content="{{ description }}">
@@ -25,15 +28,17 @@
 <meta name="twitter:card" content="summary">
 {% endif %}
 {% block meta %}{% endblock %}
-{% if false %}{% block description %}{% endblock %}{% endif %}
+{% if false %}{% block title %}{% endblock %}{% block description %}{% endblock %}{% endif %}
 <script>{{ theme_js|safe }}</script>
 <link rel="stylesheet" href="{{ u('assets') }}site.css">
 </head>
 <body>
 <a class="skip" href="#main">本文へ移動</a>
 <header class="topbar">
-  <a class="brand" href="{{ u() }}">{{ cfg.site_name }}</a>
+  {% block brand %}
+  <a class="brand" href="{{ u('laws') }}">{{ cfg.site_name }}</a>
   <span class="beta">試作</span>
+  {% endblock %}
   <button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button" aria-label="テーマ：表示の配色を切り替える"><span class="ticon ticon-moon" aria-hidden="true"></span><span class="ticon ticon-sun" aria-hidden="true"></span></button>
 </header>
 <script>window.lojTheme.connectAll();</script>
@@ -59,12 +64,14 @@
 {% endif %}
 {% block main %}{% endblock %}
 <footer class="site-foot">
+{% block foot %}
   <p>このサイトは<a href="https://github.com/law-of-japan">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。</p>
   <p>今の条文は{{ jp(today) }}時点で選んでいます。</p>
   <ul class="foot-links">
     <li><a href="{{ u('about') }}">このサイトについて</a></li>
     <li><a href="{{ cfg.report_url }}{% if canonical %}&amp;page={{ canonical|urlencode }}{% endif %}">誤りを知らせる</a></li>
   </ul>
+{% endblock %}
 </footer>
 </main>
 <script src="{{ u('assets') }}site.js"></script>

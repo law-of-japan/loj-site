@@ -208,8 +208,11 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
     for law in laws:
         build_law(site, law, registry)
     build_amending_laws(site, laws, registry)
-    # トップページが今日で示し分けるのは、収録を確認した法令の今の条文だけ（docs/policy.md「今の版」）
-    site.page("home.html", [], True, laws=laws, pending=pending_revs(site, [l for l in laws if l.confirmed]))
+    # 法令の一覧（/laws/）が今日で示し分けるのは、収録を確認した法令の今の条文だけ（docs/policy.md「今の版」）
+    site.page("laws.html", ["laws"], True, laws=laws, pending=pending_revs(site, [l for l in laws if l.confirmed]))
+    # 入口のページ（/）はLoJ全体の入口。文言とリンクは entry.yaml にある（docs/policy.md「公開するドメイン」）
+    entry = model.load_yaml(os.path.join(HERE, "entry.yaml"))
+    site.page("entry.html", [], True, entry=entry, site_label=entry["title"])
     site.page("about.html", ["about"], True)
 
     for name in ("site.css", "site.js"):

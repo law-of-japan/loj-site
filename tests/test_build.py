@@ -153,7 +153,10 @@ class HolidaySite(unittest.TestCase):
 
     def test_footer(self):
         """全ページの下部に、正本でない旨と、今の条文を選んだ日を一文ずつ出す（docs/policy.md「サイトの文言」）。"""
+        entry = os.path.join(self.out, "index.html")
         for page in self.pages():
+            if page == entry:   # 入口のページはLoJ全体のページで、本サイトの下部を出さない（test_entry_and_list_pages）
+                continue
             with open(page, encoding="utf-8") as f:
                 foot = f.read().split('<footer class="site-foot">')[1]
             with self.subTest(page=page):
@@ -175,6 +178,24 @@ class HolidaySite(unittest.TestCase):
         # URLのない404のページでは、ページを入れずに開く
         self.assertIn('href="https://github.com/law-of-japan/loj-site/issues/new?template=report.yml">誤りを知らせる</a>',
                       self.read("404.html"))
+
+    def test_entry_and_list_pages(self):
+        """入口のページは/、法令の一覧は/laws/に置き、どちらも検索エンジンに載せる（docs/policy.md「公開するドメイン」）。"""
+        sitemap = self.read("sitemap.xml")
+        self.assertIn("<loc>https://example.org/base/</loc>", sitemap)
+        self.assertIn("<loc>https://example.org/base/laws/</loc>", sitemap)
+        entry = self.read("index.html")
+        self.assertNotIn('name="robots"', entry)
+        self.assertIn("<title>LoJ（Law of Japan）</title>", entry)
+        self.assertIn('href="/base/laws/">法令を読む</a>', entry)
+        self.assertNotIn("data-pending", entry)
+        foot = entry.split('<footer class="site-foot">')[1]
+        self.assertIn("原典ではなく、公式なものでもありません。", foot)
+        self.assertNotIn("今の条文は", foot)
+        listing = self.read("laws", "index.html")
+        self.assertIn(f'href="/base/laws/{LAW}/"', listing)
+        # 本サイトのページの名前（左上）は、入口のページでなく法令の一覧へ戻る
+        self.assertIn('<a class="brand" href="/base/laws/">テスト</a>', self.read("laws", LAW, "index.html"))
 
     def test_about_page(self):
         """説明のページは検索エンジンに載せ、本文の字体を正本のまま示すことを書く（docs/policy.md「字体」）。"""
@@ -314,7 +335,7 @@ class HolidaySiteLong(unittest.TestCase):
         """今日で中身が変わるページに、まだ施行されていない版を、隠した知らせとして埋め込む（docs/policy.md「今の版」）。"""
         law = model.load_law(ROOT, LAW, b.load_registry(ROOT), None, dt.date(2019, 6, 1))
         rev = law.future(dt.date(2019, 6, 1))[0]
-        pages = [("laws", LAW, "index.html"), ("index.html",),
+        pages = [("laws", LAW, "index.html"), ("laws", "index.html"),
                  ("laws", LAW, "text", law.current.units()[0].id, "index.html"),
                  ("laws", LAW, "v", law.current.id, "text", law.current.units()[0].id, "index.html")]
         for parts in pages:

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{# 入口のページ（/）。LoJ全体の入口で、文言とリンクは loj_site/entry.yaml にある（docs/policy.md「公開するドメイン」）。 #}
+{% block title %}{{ entry.title }}{% endblock %}
+{% block description %}{{ entry.lead }}{% endblock %}
+{% block brand %}<a class="brand" href="{{ u() }}">LoJ</a>{% endblock %}
+{% block main %}
+<header class="page-head">
+  <h1>{{ entry.title }}</h1>
+  <p class="sub">{{ entry.lead }}</p>
+</header>
+<section class="block">
+  <ul class="law-list">
+  {% for link in entry.links %}
+    <li>
+      <a class="law-name" href="{{ u(link.path) if link.path else link.url }}">{{ link.label }}</a>
+      <span class="sub">{{ link.note }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}
+{% block foot %}
+  <p>{{ entry.notice }}</p>
+{% endblock %}
