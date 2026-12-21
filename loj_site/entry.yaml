@@ -1,0 +1,19 @@
+# 入口のページ（/）の文言とリンク。生成器を変えずに直せるよう、雛形と分けてここに置く（docs/policy.md「公開するドメイン」）。
+# LoJ全体の詳しい説明は loj-repository-management-guideline に置き、ここではそこへリンクするだけにする。
+# リンクは、本サイトのページなら path（basePathからのパス）、外のページなら url で書く。
+title: LoJ（Law of Japan）
+lead: 日本の法令の本文を、官報等の原典で確かめて記録し、使いやすくするための取り組みです。公式なものではありません。
+links:
+  - label: 法令を読む
+    path: laws
+    note: 原典で確かめた法令の本文と、その改正の移り変わりを読めます（試作）。
+  - label: LoJの仕様
+    url: https://law-of-japan.github.io/loj-spec-site/
+    note: 記録した法令の本文（正本）の形と意味を定める仕様です。
+  - label: このプロジェクトについて
+    url: https://github.com/law-of-japan/loj-repository-management-guideline
+    note: 目的、ライセンス、注意事項、参加のしかたをまとめています。
+  - label: GitHub
+    url: https://github.com/law-of-japan
+    note: 法令ごとのリポジトリと、サイト・仕様を作る仕組みがあります。
+notice: 原典ではなく、公式なものでもありません。最終的な確認は、官報等の公式な資料で行ってください。
