@@ -15,6 +15,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import packages as pk
 import yaml
 
 from loj_site import build as b
@@ -33,6 +34,7 @@ INSERT = {
 }
 
 
+@pk.needs_validator
 @unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 class Divisions(unittest.TestCase):
     @classmethod

@@ -35,10 +35,10 @@
 {% endif %}
 {% endmacro %}
 
-{# scopeの変わり目（本則・附則・附属資料の初め）は分類を閉じる（data-trail=""）。分割した同じscopeの次のファイルでは、分類が続く #}
+{# scopeの変わり目（本則・附則・附属資料の初め）は分類を閉じる（data-trail=""） #}
 {% macro document(docs, link=None, top=3) %}
 {% for d in docs %}
-<div class="law-doc" data-scope="{{ d.scope }}"{% if loop.first or loop.previtem.scope != d.scope %} data-trail=""{% endif %}>
+<div class="law-doc" data-scope="{{ d.scope }}" data-trail="">
   {% for n in d.children %}{{ node(n, link, top) }}{% endfor %}
 </div>
 {% endfor %}

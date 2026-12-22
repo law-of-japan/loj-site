@@ -52,9 +52,8 @@ class Unit:
 @dataclass
 class Rev:
     data: dict
-    law: dict
-    docs: list[Document]
-    texts: dict[str, str]              # scope（main・supplement/original等）ごとの本文。分割したファイルはつなぐ
+    law: dict                          # 法令の情報（意味ASTの`law`）。本文のない版では空
+    docs: list[Document]               # scope（main・supplement/original等）ごとの本文
     index: int = 0                     # 掲載する版（施行日の順）の中の位置。施行日の確定しない版は-1
     prev: "Rev | None" = None
     next: "Rev | None" = None
@@ -101,24 +100,14 @@ class Rev:
 
     @property
     def title(self) -> str:
-        return self.law.get("law", {}).get("title", "")
+        return self.law.get("title", "")
 
     def units(self) -> list[Unit]:
         return [Unit(n, d) for d in self.docs for n in d.units()]
 
     def doc_groups(self) -> list[tuple[str, list[Document]]]:
-        """版の文書をscope（本則・附則・附属資料）ごとに分ける。分割したファイルは、同じscopeの一つの組にまとめる。
-
-        組の名前は`Document.group_name`による（本則は空文字列）。
-        """
-        groups: list[tuple[str, list[Document]]] = []
-        seen: dict[str, list[Document]] = {}
-        for d in self.docs:
-            if d.scope not in seen:
-                seen[d.scope] = []
-                groups.append((d.group_name, seen[d.scope]))
-            seen[d.scope].append(d)
-        return groups
+        """版の文書を、scope（本則・附則・附属資料）ごとの組の名前とともに返す。名前は`Document.group_name`による。"""
+        return [(d.group_name, [d]) for d in self.docs]
 
     def unit_groups(self) -> list[tuple[str, list[Unit]]]:
         """目次のために、ページを作る単位を`doc_groups`の組ごとに分ける。単位のない組は除く。"""
@@ -251,27 +240,15 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
 
     def load_rev(data: dict, index: int) -> Rev:
         if hi.text_status(data) == "absent":        # 本文のない版。版パッケージを読まない
-            rev = Rev(data, {}, [], {}, index=index)
+            rev = Rev(data, {}, [], index=index)
         else:
-            rev = load_text(data, index)
+            law, docs = read_version(os.path.join(repo, "versions", data["id"]))
+            rev = Rev(data, law, docs, index=index)
         basis = data.get("basis") or []
         if basis:
             rev.relation = relations.get(basis[0].get("relation"))
         rev.name = revision_name(rev, registry)
         return rev
-
-    def load_text(data: dict, index: int) -> Rev:
-        vdir = os.path.join(repo, "versions", data["id"])
-        law = load_yaml(os.path.join(vdir, "law.yaml"))
-
-        def read(path):
-            with open(os.path.join(vdir, path), encoding="utf-8") as f:
-                return f.read()
-
-        texts: dict[str, str] = {}
-        for d in law.get("documents", []):
-            texts[d["parent"]] = texts.get(d["parent"], "") + read(d["path"])
-        return Rev(data, law, read_version(law, read), texts, index=index)
 
     revs: list[Rev] = []
     for i, data in enumerate(plan.listed):
@@ -318,20 +295,17 @@ def rev_changes(base: Rev, rev: Rev) -> list[dict]:
 
     附則の条・項の名前は、附則の見出しのラベルを頭に付ける（document.unit_labelと同じ。例: 附則第一条）。
     """
-    docs: dict[str, Document] = {}
-    for d in rev.docs + base.docs:              # 名前は新しい版の文書による。削られた組だけ基礎の版による
-        docs.setdefault(d.scope, d)
+    old, new = {d.scope: d for d in base.docs}, {d.scope: d for d in rev.docs}
     out: list[dict] = []
-    scopes = list(rev.texts) + [s for s in base.texts if s not in rev.texts]
-    for scope in sorted(scopes, key=lambda s: s != "main"):      # 本則を先に。残りは現れた順
-        doc = docs[scope]                       # textsとdocsは同じ`documents`から作るので、組の文書は必ずある
+    for scope in sorted([*new, *(s for s in old if s not in new)], key=lambda s: s != "main"):   # 本則を先に。残りは現れた順
+        doc = new.get(scope) or old[scope]      # 名前は新しい版の文書による。削られた組だけ基礎の版による
         if scope == "main":
             head, note = "", ""
         elif doc.is_supplement:
-            head, note = doc.label or "附則", doc.note
+            head, note = doc.label, doc.note
         else:
             head, note = doc.title, ""
-        out += ch.changes(base.texts.get(scope, ""), rev.texts.get(scope, ""), head=head, note=note)
+        out += ch.changes(old.get(scope), new.get(scope), head=head, note=note)
     return out
 
 

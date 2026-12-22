@@ -30,11 +30,13 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 
 ```sh
 python -m pip install -r requirements.txt
+python -m loj_site.validator
 python -m loj_site.build --root .. --out dist --base-path ""
 python -m http.server 8000 --directory dist
 ```
 
 - 載せる法令・公開のURL（`origin`・`basePath`）は`config.json`で決める。手元で見るときは`--base-path ""`で上書きする。
+- 版パッケージは[検査器](#検査器)で検査して読む。載せる版が検査に合格しないとき、表示に対応していない構造があるときは、生成を止める（[docs/policy.md](docs/policy.md#検査と表示できない構造)）。
 - 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
 - 収録を確認した日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
 - 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。
@@ -57,12 +59,12 @@ python -m http.server 8000 --directory dist
 |---|---|
 | `loj_site/build.py` | 生成の本体。ページ・`sitemap.xml`・`robots.txt`を書く |
 | `loj_site/model.py` | 正本・登録台帳・`loj-notes`を読んでまとめる。新旧対照（`compare_units`）、条の変遷（`unit_history`） |
-| `loj_site/document.py` | 本文を表示のための木に読み、ノードID（仕様ID-01）を付ける |
+| `loj_site/document.py` | 検査器の意味ASTから、表示のための木（条・項・号・表・分類の見出し）を作る。表示に対応していない構造では止める |
 | `loj_site/dates.py` | 日付の表示（西暦に和暦を添える） |
 | `loj_site/templates/` | ページの雛形（Jinja2） |
 | `loj_site/assets/` | CSS・JavaScript。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
-| `loj_site/validator.py` | 検査器（loj-validator）の取得（`fetch`）と、版パッケージを検査して意味ASTを読む処理（`read_ast`）。サイトの生成にはまだ使っていない（[#61](https://github.com/law-of-japan/loj-site/issues/61)） |
+| `loj_site/validator.py` | 検査器（loj-validator）の取得（`fetch`）と、版パッケージを検査して意味ASTを読む処理（`read_ast`） |
 | `validator.json` | 使う検査器の版と、OSごとのSHA-256 |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`。本則と附則を組ごとに比べる）、概要（`summary`）、変更が小さいときの一言（`headline`） |
 | `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |
@@ -91,7 +93,7 @@ python -m unittest discover -s tests -v
 
 祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。民法の正本で確かめる試験は、あわせて`18960427-law-89`を要る。
 
-検査器を使う試験（`tests/test_validator.py`）は、[検査器](#検査器)を取得していなければ飛ばす（環境変数`LOJ_REQUIRE_VALIDATOR=1`のときは、飛ばさずに失敗させる。CIではこうする）。
+版パッケージを読む試験は、[検査器](#検査器)を取得していなければ飛ばす（環境変数`LOJ_REQUIRE_VALIDATOR=1`のときは、飛ばさずに失敗させる。CIではこうする）。
 
 JavaScriptの振る舞いを確かめる試験（配色の切替は`tests/test_theme.py`、`site.js`は`tests/test_site_js.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす（環境変数`LOJ_REQUIRE_BROWSER=1`のときは、飛ばさずに失敗させる。CIではこうする）。ブラウザは環境変数`LOJ_BROWSER`に実行ファイルのパスを入れて選べる（前の名前の`LOJ_THEME_BROWSER`も読む）。
 

@@ -3,6 +3,7 @@
     python -m loj_site.build --root .. --out dist [--base-path /loj-site] [--today 2026-12-06]
 
 `--root`の下に、法令リポジトリ（Record ID名）、`loj-registry`、`loj-notes`があるものとする。
+版パッケージは検査器（loj-validator）で検査して読む。先に`python -m loj_site.validator`で取得しておく。
 """
 
 from __future__ import annotations
@@ -18,7 +19,8 @@ from dataclasses import dataclass
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from . import changes, dates, model
-from .document import outline, to_kanji
+from .document import Unsupported, outline, to_kanji
+from .validator import NotConforming, ValidatorError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 JST = dt.timezone(dt.timedelta(hours=9))
@@ -271,7 +273,11 @@ def main(argv=None):
     a = p.parse_args(argv)
     today = dt.date.fromisoformat(a.today) if a.today else dt.datetime.now(JST).date()
     cfg = load_config(a.config, a.base_path)
-    laws, site = build(a.root, a.out, cfg, today)
+    try:
+        laws, site = build(a.root, a.out, cfg, today)
+    except (NotConforming, Unsupported, ValidatorError) as e:
+        # 正本を読む所で止まるので、前に作った`--out`は残る（docs/policy.md「検査と、表示できない構造」）
+        raise SystemExit(f"サイトを作らずに止めた: {e}") from e
     for law in laws:
         print(f"{law.rid}: {len(law.revs)}版、今の版 {law.current.id if law.current else '-'}", file=sys.stderr)
     print(f"{len(site.sitemap)}ページを検索エンジン向けに出した → {a.out}", file=sys.stderr)

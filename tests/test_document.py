@@ -1,7 +1,10 @@
 import unittest
 
+import packages as pk
+
 from loj_site import dates
 from loj_site import document as d
+from loj_site import validator
 
 MD = """## 第一條
 <!-- loj:paragraph number=1 -->
@@ -28,9 +31,7 @@ MD = """## 第一條
 <!-- loj:end-table -->
 <!-- loj:end-paragraph -->
 ## 第六十六条から第六十八条まで
-<!-- loj:paragraph number=1 -->
 削除
-<!-- loj:end-paragraph -->
 """
 
 SUPP = """# 附　則
@@ -45,9 +46,8 @@ SUPP_ARTICLES = """# 附　則
 この法律は、公布の日から施行する。
 <!-- loj:end-paragraph -->
 ## 第二条から第三条まで
-<!-- loj:paragraph number=1 -->
 削除
-<!-- loj:end-paragraph -->
+
 """
 
 SUPP_ARTICLES_REST = """## 第四条
@@ -57,30 +57,20 @@ SUPP_ARTICLES_REST = """## 第四条
 """
 
 
-def read_law(law: dict, files: dict[str, str]) -> list:
-    return d.read_version(law, lambda path: files[path])
-
-
 class NumbersTest(unittest.TestCase):
-    def test_kanji(self):
-        for s, n in [("一", 1), ("十", 10), ("十一", 11), ("二十三", 23), ("百七十八", 178), ("千二百", 1200), ("一〇", 10)]:
-            self.assertEqual(d.kanji_to_int(s), n, s)
-
-    def test_article_number(self):
-        self.assertEqual(d.article_number("第二條"), "2")
-        self.assertEqual(d.article_number("第二条の二"), "2-2")
-        self.assertEqual(d.article_number("第十条の二の三　（目的）"), "10-2-3")
-        self.assertEqual(d.article_number("第六十六条から第六十八条まで"), "66:68")
-        self.assertIsNone(d.article_number("附　則"))
-        self.assertIsNone(d.article_number("第一章　総則"))
-
     def test_to_kanji(self):
         self.assertEqual([d.to_kanji(n) for n in (1, 10, 12, 20, 178)], ["一", "十", "十二", "二十", "百七十八"])
 
 
-class ParseTest(unittest.TestCase):
+@pk.needs_validator
+class ReadTest(unittest.TestCase):
+    def split(self):
+        """附則を二つのファイルに分けた法令。"""
+        return pk.read([("main", MD), ("supplement/original", SUPP_ARTICLES), ("supplement/original", SUPP_ARTICLES_REST)],
+                       {"original": "制定附則"})
+
     def test_node_ids(self):
-        doc = d.parse(MD, "main", "本則")
+        doc = pk.main(MD)
         ids = [n.id for n in doc.walk() if n.id]
         self.assertIn("main/article/1/paragraph/2/item/1", ids)
         self.assertIn("main/article/2-2/paragraph/1/table/1/row/ab12/cell/2", ids)
@@ -88,14 +78,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([u.id for u in doc.units()], ["main/article/1", "main/article/2-2", "main/article/66:68"])
 
     def test_text_is_kept_as_is(self):
-        doc = d.parse(MD, "main", "本則")
+        doc = pk.main(MD)
         para2 = next(n for n in doc.walk() if n.id == "main/article/1/paragraph/2")
         self.assertEqual(para2.text, "２　第二項の文。")
         cells = [n.text for n in doc.walk() if n.kind == "cell"]
         self.assertEqual(cells, ["元日", "一月一日"])
 
     def test_supplement_paragraphs_are_units(self):
-        doc = d.parse(SUPP, "supplement/original", "附則")
+        doc = pk.supplement(SUPP)
         self.assertEqual(doc.children[0].kind, "heading")
         self.assertEqual(doc.children[0].title, "附　則")
         units = doc.units()
@@ -103,41 +93,29 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(d.unit_label(units[0], doc), "附則第一項")
 
     def test_supplement_articles_differ_from_main(self):
-        law = {"supplements": [{"key": "original", "title": "制定附則"}],
-               "documents": [{"path": "main.md", "parent": "main"},
-                             {"path": "s1.md", "parent": "supplement/original"},
-                             {"path": "s2.md", "parent": "supplement/original"}]}
-        docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP_ARTICLES_REST})
+        docs = self.split()
         units = [(u.id, d.unit_label(u, doc)) for doc in docs for u in doc.units()]
         self.assertEqual(units, [
             ("main/article/1", "第一條"), ("main/article/2-2", "第二条の二"),
             ("main/article/66:68", "第六十六条から第六十八条まで"),
             ("supplement/original/article/1", "附則第一条"),
             ("supplement/original/article/2:3", "附則第二条から第三条まで"),
-            # 附則の見出しのない後続のファイルにも、最初のファイルのラベルを付ける
+            # 分割した次のファイルの条も、同じ附則に入る
             ("supplement/original/article/4", "附則第四条"),
         ])
         ids = [i for i, _ in units]
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_several_supplements_are_told_apart(self):
-        law = {"supplements": [{"key": "original", "title": "制定附則"}, {"key": "h11", "title": "平成十一年法律第百六十号附則"}],
-               "documents": [{"path": "main.md", "parent": "main"},
-                             {"path": "s1.md", "parent": "supplement/original"},
-                             {"path": "s2.md", "parent": "supplement/h11"}]}
-        docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP})
+        docs = pk.read([("main", MD), ("supplement/original", SUPP_ARTICLES), ("supplement/h11", SUPP)],
+                       {"original": "制定附則", "h11": "平成十一年法律第百六十号附則"})
         labels = [d.unit_label(u, doc) for doc in docs if doc.is_supplement for u in doc.units()]
         self.assertEqual(labels, ["附則第一条（制定附則）", "附則第二条から第三条まで（制定附則）",
                                   "附則第一項（平成十一年法律第百六十号附則）"])
 
     def test_toc_groups(self):
         from loj_site import model
-        law = {"supplements": [{"key": "original", "title": "制定附則"}],
-               "documents": [{"path": "main.md", "parent": "main"},
-                             {"path": "s1.md", "parent": "supplement/original"},
-                             {"path": "s2.md", "parent": "supplement/original"}]}
-        docs = read_law(law, {"main.md": MD, "s1.md": SUPP_ARTICLES, "s2.md": SUPP_ARTICLES_REST})
-        rev = model.Rev({}, law, docs, {})
+        rev = model.Rev({}, {}, self.split())
         groups = [(name, [u.label for u in units]) for name, units in rev.unit_groups()]
         self.assertEqual(groups, [
             ("", ["第一條", "第二条の二", "第六十六条から第六十八条まで"]),
@@ -177,14 +155,11 @@ DIVIDED_REST = """## 第五条
 """
 
 
+@pk.needs_validator
 class DivisionTest(unittest.TestCase):
     def docs(self):
-        law = {"supplements": [{"key": "original", "title": "制定附則"}],
-               "documents": [{"path": "a.md", "parent": "main"}, {"path": "b.md", "parent": "main"},
-                             {"path": "s1.md", "parent": "supplement/original"},
-                             {"path": "s2.md", "parent": "supplement/original"}]}
-        return read_law(law, {"a.md": DIVIDED, "b.md": DIVIDED_REST, "s1.md": SUPP_ARTICLES,
-                              "s2.md": SUPP_ARTICLES_REST})
+        return pk.read([("main", DIVIDED), ("main", DIVIDED_REST), ("supplement/original", SUPP_ARTICLES),
+                        ("supplement/original", SUPP_ARTICLES_REST)], {"original": "制定附則"})
 
     def test_division_ids(self):
         main = self.docs()[0]
@@ -193,7 +168,7 @@ class DivisionTest(unittest.TestCase):
                                "main/part/1/chapter/2/section/1", "main/part/1/chapter/2/section/1-2", "main/part/2"])
         # 条のIDは分類を飛ばす（ID-01）
         self.assertEqual([u.id for u in main.units()], ["main/article/1", "main/article/2", "main/article/3",
-                                                         "main/article/4"])
+                                                         "main/article/4", "main/article/5"])
 
     def test_paths_and_depths(self):
         docs = self.docs()
@@ -208,7 +183,7 @@ class DivisionTest(unittest.TestCase):
         ])
         heads = [(n.title, n.depth) for n in docs[0].children if n.kind == "heading"]
         self.assertEqual(heads[:4], [("第一編　総則", 0), ("第一章　通則", 1), ("第二章　人", 1), ("第一節　能力", 2)])
-        supp = docs[2].children[0]
+        supp = docs[1].children[0]
         self.assertEqual((supp.title, supp.is_division, supp.depth), ("附　則", False, 0))
 
     def test_trails(self):
@@ -227,7 +202,7 @@ class DivisionTest(unittest.TestCase):
 
     def test_outline(self):
         docs = self.docs()
-        units = [u for doc in docs[:2] for u in doc.units()]
+        units = [u for u in docs[0].units()]
 
         def shape(entries):
             return [(e["heading"].title, e["first"].number, e["last"].number, shape(e["children"]))
@@ -241,15 +216,73 @@ class DivisionTest(unittest.TestCase):
             ("第二編　物権", "4", "5", ["4", "5"]),
         ])
         # 分類のない法令は、単位をそのまま並べる
-        plain = d.parse(MD, "main", "本則").units()
+        plain = pk.main(MD).units()
         self.assertEqual(d.outline(plain), plain)
 
-    def test_not_divisions(self):
-        self.assertIsNone(d.division_of("附　則"))
-        self.assertIsNone(d.division_of("第一条"))
-        self.assertIsNone(d.division_of("第一章"))           # 名称のない分類は分類として読まない
-        self.assertEqual(d.division_of("第二章の二　補則"), (2, "chapter", "2-2"))
-        self.assertEqual(d.division_of("第三款 雑則"), (4, "subsection", "3"))
+
+def nested(inner: str) -> str:
+    return f"## 第一条\n<!-- loj:paragraph number=1 -->\n次による。\n{inner}<!-- loj:end-paragraph -->\n"
+
+
+TABLE = """<!-- loj:table number=1 -->
+<!-- loj:row key=ab12{row} -->
+<!-- loj:cell{cell} -->
+あ
+<!-- loj:end-cell -->
+<!-- loj:cell -->
+い
+<!-- loj:end-cell -->
+<!-- loj:end-row -->
+<!-- loj:end-table -->
+"""
+
+
+@pk.needs_validator
+class FromAstTest(unittest.TestCase):
+    """サイトが本文を独自に読んでいたときに、読み違えていた・落としていた書き方（#61）。"""
+
+    def test_caption_without_space(self):
+        doc = pk.main("## 第一条（目的）\n" + pk.PARA.format(1, "本文。"))
+        unit = doc.units()[0]
+        self.assertEqual((unit.id, unit.title, d.unit_label(unit, doc)), ("main/article/1", "第一条（目的）", "第一条"))
+
+    def test_reference_mark_is_text(self):
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "[第二条](lojref:main/article/2)による。")
+                      + "## 第二条\n" + pk.PARA.format(1, "本文。"))
+        self.assertEqual(doc.units()[0].plain(), "第一条\n第二条による。")
+
+    def test_deleted_article(self):
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "本文。") + "## 第二条\n削除\n")
+        self.assertEqual(doc.units()[1].plain(), "第二条\n削除")
+
+    def test_front_matter_comes_before_main(self):
+        doc = pk.main("<!-- loj:toc -->\n第一章　総則\n第二章　雑則\n<!-- loj:end-toc -->\n" + pk.MAIN)
+        self.assertEqual([(n.kind, n.text) for n in doc.children[:2]], [("line", "第一章　総則"), ("line", "第二章　雑則")])
+
+    def test_appendix(self):
+        doc = pk.appendix("# 別表第一\n備考の文。\n## 小見出し\n" + TABLE.format(row="", cell=""), "別表第一")
+        self.assertEqual([(n.kind, n.title or n.text, n.level) for n in doc.children],
+                         [("heading", "別表第一", 1), ("line", "備考の文。", 0), ("heading", "小見出し", 2), ("table", "", 0)])
+        self.assertEqual((doc.scope, doc.group_name), ("appendix/a1", "別表第一"))
+
+    def test_unsupported(self):
+        """表示に対応していない構造は、黙って落とさずに止める。"""
+        item = "<!-- loj:item number=1 -->\n一　号の文\n{}<!-- loj:end-item -->\n"
+        cases = {
+            "号の細分": (item.format("<!-- loj:subitem level=1 number=1 -->\nイ　細目\n<!-- loj:end-subitem -->\n"), "Subitem"),
+            "列記": ("<!-- loj:list number=1 -->\n列記の文\n<!-- loj:end-list -->\n", "List"),
+            "号の後の本文": (item.format("") + "後に続く文。\n", "号・表の後に続く本文"),
+            "セルの結合": (TABLE.format(row="", cell=" colspan=2"), "colspan"),
+            "見出しの行": (TABLE.format(row=" role=header", cell="").replace(
+                "<!-- loj:end-table -->", TABLE.format(row="", cell="").replace("ab12", "cd34").split("\n", 1)[1].rstrip("\n")), "role"),
+        }
+        for name, (inner, word) in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(d.Unsupported, word):
+                pk.main(nested(inner))
+
+    def test_not_conforming(self):
+        with self.assertRaises(validator.NotConforming):
+            pk.main(pk.MAIN + "<!-- loj:bogus -->\n")
 
 
 class DatesTest(unittest.TestCase):
