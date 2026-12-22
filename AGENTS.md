@@ -21,6 +21,7 @@ python -m loj_site.build --root .. --out dist --base-path ""
 
 - 祝日法の正本で確かめる試験は、`../19480720-law-178`・`../loj-registry`・`../loj-notes`にcheckoutがあるときだけ動く。手元で飛ばされていないことを確かめる。
 - 生成したページで内部リンクが壊れていないこと、`id`が重複していないことは`tests/test_build.py`が確かめる。
+- 検査器（loj-validator）を使う試験（`tests/test_validator.py`）は、`python -m loj_site.validator`で取得した検査器が要る。ないと飛ばすので、手元で飛ばされていないことを確かめる。CIでは`LOJ_REQUIRE_VALIDATOR=1`で、飛ばさずに失敗させる。
 - JavaScriptの試験（`tests/test_theme.py`・`tests/test_site_js.py`）は、ヘッドレスのChrome・Edgeが要る。ないと飛ばすので、手元で飛ばされていないことを確かめる。CIでは`LOJ_REQUIRE_BROWSER=1`で、飛ばさずに失敗させる。
 - `site.js`を変えたら、`tests/test_site_js.py`を直す。試験のページは手で書いた小さなページなので、`site.js`の使う印（`data-*`・クラス名）をテンプレートで変えたら、`tests/test_build.py`の印の試験と`tests/test_site_js.py`のページも合わせて直す。
 - 生成物（`dist/`）はコミットしない。
@@ -32,5 +33,6 @@ python -m loj_site.build --root .. --out dist --base-path ""
 - 範囲の削除条のノードID（`article/66:68`）は`:`を含む。Windowsではこの名前のディレクトリを作れないので、生成はその場合に止まる（WSLかCIで作る）。
 - 色は`site.css`の意味の変数（`--ink`、`--accent`など）で書き、値はDADSのトークンを参照する。意味の変数や色の組を足したら、暗い配色にも値を与え、`tests/test_contrast.py`の組に加える。
 - 本文の文字は正本のまま出す（字体の「國」「條」等も変えない）。Unicode正規化（NFC等）もかけない。かけると、互換漢字（U+FA19等）が統合漢字に変わる。字を変えずに出すことは`tests/test_characters.py`が確かめる。目次の書き出しのような読む助けは、本文と見た目で区別する。
+- 使う検査器の版を上げるときは、`validator.json`の版と、三つのOSのSHA-256を同じ変更で直す（README「検査器」）。
 - GitHub Actionsのactionは、commitのSHAで固定し、版をコメントで添える。
 - 日本語で、である体で書く。

@@ -62,10 +62,23 @@ python -m http.server 8000 --directory dist
 | `loj_site/templates/` | ページの雛形（Jinja2） |
 | `loj_site/assets/` | CSS・JavaScript。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
-| `loj_site/units.py` | 本文の構造単位（`parse_units`）と、版の間の構造差分（`diff_units`・`diff_document`。条の移動の疑いの検出を含む）。今のサイトからは呼ばない |
+| `loj_site/validator.py` | 検査器（loj-validator）の取得（`fetch`）と、版パッケージを検査して意味ASTを読む処理（`read_ast`）。サイトの生成にはまだ使っていない（[#61](https://github.com/law-of-japan/loj-site/issues/61)） |
+| `validator.json` | 使う検査器の版と、OSごとのSHA-256 |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`。本則と附則を組ごとに比べる）、概要（`summary`）、変更が小さいときの一言（`headline`） |
 | `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |
 | `.github/ISSUE_TEMPLATE/report.yml` | 全ページの下部の「誤りを知らせる」から開くフォーム |
+
+## 検査器
+
+版パッケージの検査と意味ASTの読み取りに、[loj-validator](https://github.com/law-of-japan/loj-validator)のリリースのバイナリを使う。版とSHA-256は`validator.json`に固定する。
+
+```sh
+python -m loj_site.validator
+```
+
+- `.validator/`に取得し、SHA-256が`validator.json`の値と一致したものだけを置く。
+- バイナリがあるのは、Linux x86_64・Windows x86_64・macOS arm64である。ほかの環境では、同じ版をソースからビルドし、環境変数`LOJ_VALIDATOR`に実行ファイルのパスを入れる。このときは、SHA-256を比べず、版だけを確かめる。
+- 版を上げるときは、リリースの`SHA256SUMS`の値を`validator.json`に写し、版と三つのSHA-256を同じ変更で直す。
 
 ## テスト
 
@@ -77,6 +90,8 @@ python -m unittest discover -s tests -v
 ```
 
 祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。民法の正本で確かめる試験は、あわせて`18960427-law-89`を要る。
+
+検査器を使う試験（`tests/test_validator.py`）は、[検査器](#検査器)を取得していなければ飛ばす（環境変数`LOJ_REQUIRE_VALIDATOR=1`のときは、飛ばさずに失敗させる。CIではこうする）。
 
 JavaScriptの振る舞いを確かめる試験（配色の切替は`tests/test_theme.py`、`site.js`は`tests/test_site_js.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす（環境変数`LOJ_REQUIRE_BROWSER=1`のときは、飛ばさずに失敗させる。CIではこうする）。ブラウザは環境変数`LOJ_BROWSER`に実行ファイルのパスを入れて選べる（前の名前の`LOJ_THEME_BROWSER`も読む）。
 

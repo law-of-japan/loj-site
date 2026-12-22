@@ -1,0 +1,8 @@
+{
+  "version": "0.1.2",
+  "sha256": {
+    "x86_64-unknown-linux-musl": "094beee99824404361716c323dfa522afab840dab34747866e369bf13ae371dd",
+    "x86_64-pc-windows-msvc": "c417f5e01df7d4a424a2244e8a5eef580594cbac76c658b73c1ce652f9799388",
+    "aarch64-apple-darwin": "57553e7db2de9f1f4e288d81caea8f5738d9fc38db48e1a2adac4a679c3e63f9"
+  }
+}

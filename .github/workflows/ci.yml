@@ -63,11 +63,15 @@ jobs:
           python-version: '3.12'
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      # the version and the SHA-256 of each platform are pinned in validator.json
+      - name: Fetch the validator (loj-validator)
+        run: python -m loj_site.validator
       - name: Test
         env:
           LOJ_HOLIDAY_REPO: 19480720-law-178
           LOJ_ROOT: .
           LOJ_REQUIRE_BROWSER: '1'
+          LOJ_REQUIRE_VALIDATOR: '1'
         run: python -m unittest discover -s tests -v
       - name: Build
         run: python -m loj_site.build --root . --out dist
