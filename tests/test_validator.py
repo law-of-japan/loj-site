@@ -13,29 +13,13 @@ import tempfile
 import unittest
 from unittest import mock
 
+import packages as pk
+
 from loj_site import validator as v
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("LOJ_ROOT", os.path.join(HERE, "..", ".."))
 LAWS = ("19480720-law-178", "18960427-law-89")
-
-LAW_YAML = """schemaVersion: {schema}
-law:
-  id: 20990101-act-1
-  title: 見本法
-  type: act
-  number: 法律第一号
-  promulgatedAt: '2099-01-01'
-  language: ja
-documents:
-- path: main.md
-  parent: main
-"""
-MAIN = """## 第一条
-<!-- loj:paragraph number=1 -->
-本文。
-<!-- loj:end-paragraph -->
-"""
 
 
 class PinsTest(unittest.TestCase):
@@ -116,20 +100,12 @@ class FindTest(unittest.TestCase):
                 v.find()
 
 
+@pk.needs_validator
 class ReadAstTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        try:
-            v.find()
-        except v.ValidatorError as e:
-            if os.environ.get("LOJ_REQUIRE_VALIDATOR") == "1":
-                raise
-            raise unittest.SkipTest(str(e))
-
-    def package(self, main: str = MAIN, schema: str = "loj/v1alpha3") -> str:
+    def package(self, main: str = pk.MAIN, schema: str = "loj/v1alpha3") -> str:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        for name, text in (("law.yaml", LAW_YAML.format(schema=schema)), ("main.md", main)):
+        for name, text in (("law.yaml", pk.manifest([("main.md", "main")], schema=schema)), ("main.md", main)):
             with open(os.path.join(tmp.name, name), "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
         return tmp.name
@@ -143,7 +119,7 @@ class ReadAstTest(unittest.TestCase):
 
     def test_violation(self):
         with self.assertRaisesRegex(v.NotConforming, r"（違反）[\s\S]*DIR-01 main\.md"):
-            v.read_ast(self.package(MAIN + "<!-- loj:bogus -->\n"))
+            v.read_ast(self.package(pk.MAIN + "<!-- loj:bogus -->\n"))
 
     def test_unknown_version_is_incomplete(self):
         with self.assertRaisesRegex(v.NotConforming, "（未完了）"):

@@ -15,6 +15,7 @@ import tempfile
 import unicodedata
 import unittest
 
+import packages as pk
 import yaml
 
 from loj_site import build as b
@@ -80,6 +81,7 @@ class PreviewKeepsSelectors(unittest.TestCase):
         self.assertEqual(self.preview("あ" * 50), "あ" * 48 + "…")
 
 
+@pk.needs_validator
 @unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 class CharactersKept(unittest.TestCase):
     @classmethod

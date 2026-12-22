@@ -10,7 +10,7 @@ REGISTRY = {"20170616-law-63": {"label": "天皇の退位等に関する皇室�
 
 
 def rev(label: str, rid: str, from_label: str, bases: int = 1) -> m.Rev:
-    r = m.Rev({"id": "x", "label": label, "basis": [{"relation": f"rel{i}"} for i in range(bases)]}, {}, [], {})
+    r = m.Rev({"id": "x", "label": label, "basis": [{"relation": f"rel{i}"} for i in range(bases)]}, {}, [])
     r.relation = {"id": "rel0", "from": {"id": rid, "label": from_label}}
     return r
 
@@ -37,7 +37,7 @@ class RevisionName(unittest.TestCase):
         self.assertEqual(m.revision_name(r, REGISTRY), "二つの法律による改正後")
 
     def test_original_version(self):
-        r = m.Rev({"id": "x", "label": "制定（昭和23年9月28日官報正誤反映）"}, {}, [], {})
+        r = m.Rev({"id": "x", "label": "制定（昭和23年9月28日官報正誤反映）"}, {}, [])
         self.assertEqual(m.revision_name(r, REGISTRY), "制定（昭和23年9月28日官報正誤反映）")
 
 

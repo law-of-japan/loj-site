@@ -16,6 +16,8 @@ import unittest
 
 from unittest import mock
 
+import packages as pk
+
 from loj_site import build as b
 from loj_site import dates, model
 
@@ -25,6 +27,7 @@ LAW = "19480720-law-178"
 HAVE = all(os.path.isdir(os.path.join(ROOT, n)) for n in (LAW, "loj-registry", "loj-notes"))
 
 
+@pk.needs_validator
 @unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 class HolidaySite(unittest.TestCase):
     @classmethod
@@ -335,6 +338,7 @@ class HolidaySite(unittest.TestCase):
         self.assertEqual(hist[0]["state"], "enacted")
 
 
+@pk.needs_validator
 @unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 class HolidaySiteLong(unittest.TestCase):
     """全文を載せない長い法令として、施行前の改正がある日に作った法令ページ。"""
@@ -419,6 +423,7 @@ class HolidaySiteLong(unittest.TestCase):
         self.assertLess(current, fold)
 
 
+@pk.needs_validator
 @unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 class LawDescriptionWithoutCurrent(unittest.TestCase):
     """今の条文を確かめていない法令・今の版がない法令の説明に、「今の条文」と言わない。"""
@@ -449,14 +454,7 @@ def write_fixture(root: str, rid: str, history: str, rev_ids: list[str]):
         vdir = os.path.join(root, rid, "versions", rev_id)
         os.makedirs(vdir)
         with open(os.path.join(vdir, "law.yaml"), "w", encoding="utf-8") as f:
-            f.write(f"""schemaVersion: loj/v1alpha2
-law:
-  id: {rid}
-  title: 民法
-documents:
-- path: main.md
-  parent: main
-""")
+            f.write(pk.manifest([("main.md", "main")], rid=rid, title="民法"))
         with open(os.path.join(vdir, "main.md"), "w", encoding="utf-8") as f:
             f.write("""# 第一編　總則
 ## 第一章　人
@@ -474,6 +472,7 @@ documents:
         f.write(f"schemaVersion: loj-registry/v1alpha1\nid: {rid}\nlabel: 民法（明治二十九年法律第八十九号）\n")
 
 
+@pk.needs_validator
 class UndatedLawSite(unittest.TestCase):
     """施行日の確定した版が一つもない法令。手元のcheckoutによらず、作った正本で確かめる。
 
@@ -631,6 +630,7 @@ def broken_links(out: str) -> list[tuple[str, str]]:
     return broken
 
 
+@pk.needs_validator
 class UnconfirmedLawSite(unittest.TestCase):
     """収録を確認していない法令。施行日の確定した版があっても、どれも今の条文としない（docs/policy.md「収録を確認していない法令」）。
 
@@ -884,6 +884,7 @@ coverage:
 """
 
 
+@pk.needs_validator
 class TextlessRevisionSite(unittest.TestCase):
     """施行日の確定した、本文のない版（docs/policy.md「本文のない版」）。手元のcheckoutによらず、作った正本で確かめる。
 
@@ -1072,6 +1073,7 @@ class ChangeSummaryMacro(unittest.TestCase):
         self.assertEqual(self.render([]).strip(), "")
 
 
+@pk.needs_validator
 @unittest.skipUnless(HAVE_CIVIL, "民法・登録台帳のcheckoutがない")
 class CivilCodeSite(unittest.TestCase):
     """民法の正本で、収録を確認していない法令として、版を版ページにだけ出すことを確かめる。
@@ -1164,6 +1166,46 @@ class CivilCodeSite(unittest.TestCase):
         units = [u.id for r in self.laws[0].revs for u in r.units()]
         self.assertTrue(units)                      # 単位がなくて素通りしないように
         self.assertEqual([i for i in units if ":" in i], [])
+
+
+@pk.needs_validator
+class StopBuild(unittest.TestCase):
+    """検査に合格しない版・表示できない構造があれば、生成を止め、前に作った`--out`を残す（docs/policy.md）。"""
+
+    RID = "18960427-law-89"
+
+    def stop(self, append: str) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, out, config = (os.path.join(tmp, n) for n in ("root", "out", "config.json"))
+            write_fixture(root, self.RID, GAP_HISTORY.format(rid=self.RID), ["7m3x9k2t", "a1mend00", "r3sume00"])
+            with open(os.path.join(root, self.RID, "versions", "a1mend00", "main.md"), "a", encoding="utf-8", newline="\n") as f:
+                f.write(append)
+            with open(config, "w", encoding="utf-8") as f:
+                f.write('{"origin": "https://example.org", "siteName": "テスト", "laws": ["%s"]}' % self.RID)
+            os.makedirs(out)
+            with open(os.path.join(out, "kept"), "w"):
+                pass
+            with self.assertRaises(SystemExit) as e:
+                b.main(["--root", root, "--out", out, "--config", config])
+            self.assertEqual(os.listdir(out), ["kept"])
+            return str(e.exception.code)
+
+    def test_not_conforming(self):
+        message = self.stop("<!-- loj:bogus -->\n")
+        self.assertIn("検査に合格しない（違反）", message)
+        self.assertIn("a1mend00", message)
+
+    def test_unsupported(self):
+        message = self.stop("""#### 第三條
+<!-- loj:paragraph number=1 -->
+次ノ如シ
+<!-- loj:list number=1 -->
+列記
+<!-- loj:end-list -->
+<!-- loj:end-paragraph -->
+""")
+        self.assertIn("表示に対応していない構造（List）", message)
+        self.assertIn("a1mend00", message)
 
 
 if __name__ == "__main__":

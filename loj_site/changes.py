@@ -9,19 +9,16 @@ loj-view の試作 changes.py から移したもの。版とその基礎の版�
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 
-from .document import HEADING, article_number
+from .document import Document, Node, article_name
 
-MARK = re.compile(r"^<!--\s*loj:([a-z-]+)(.*?)-->\s*$")
-ATTR = re.compile(r"(\w+)=(\S+)")
 SMALL = 3          # これ以下の変更なら一言を機械で作る
 
 
 @dataclass
 class Row:
-    article: str
+    article: str | None                # 条の見出し。条の外ではNone
     table: str
     key: str
     cells: list[str] = field(default_factory=list)
@@ -29,52 +26,38 @@ class Row:
 
 @dataclass
 class Para:
-    article: str
+    article: str | None
     number: str
     text: str
 
 
-def parse(md: str):
-    """本文の条・項・表の行を取り出す。項の文は表を除いた本文。"""
-    article, para, table, row, cell = None, None, None, None, None
+def body(node: Node) -> str:
+    """項の文。号の文を順につなぎ、表は除く。"""
+    return node.text + "".join(body(c) for c in node.children if c.kind != "table")
+
+
+def collect(doc: Document | None):
+    """一つのscopeの条・項・表の行を取り出す。項の文は表を除いた本文。"""
     paras: dict[tuple, Para] = {}
     rows: dict[tuple, Row] = {}
     order: list[tuple] = []
-    for line in md.splitlines():
-        h = HEADING.match(line)
-        if h:
-            text = h.group(2).strip()
-            article = text if article_number(text) is not None else None   # 附則の見出し等は条でない
-            continue
-        m = MARK.match(line)
-        if m:
-            kind, attrs = m.group(1), dict(ATTR.findall(m.group(2)))
-            if kind == "paragraph":
-                para = Para(article, attrs.get("number", ""), "")
-                paras[(article, para.number)] = para
-                order.append(("p", article, para.number))
-            elif kind == "end-paragraph":
-                para = None
-            elif kind == "table":
-                table = attrs.get("number", "1")
-            elif kind == "end-table":
-                table = None
-            elif kind == "row":
-                row = Row(article, table, attrs["key"])
-                rows[(article, table, row.key)] = row
-                order.append(("r", article, table, row.key))
-            elif kind == "end-row":
-                row = None
-            elif kind == "cell":
-                cell = []
-            elif kind == "end-cell":
-                row.cells.append("".join(cell))
-                cell = None
-            continue
-        if cell is not None:
-            cell.append(line)
-        elif para is not None and table is None:
-            para.text += line
+
+    def visit(node: Node, article: str | None):
+        if node.kind == "article":
+            article = node.title
+        elif node.kind == "paragraph":
+            paras[(article, node.number)] = Para(article, node.number, body(node))
+            order.append(("p", article, node.number))
+        elif node.kind == "table":
+            for r in node.children:
+                rows[(article, node.number, r.number)] = Row(article, node.number, r.number, [c.text for c in r.children])
+                order.append(("r", article, node.number, r.number))
+            return
+        for c in node.children:
+            visit(c, article)
+
+    for n in doc.children if doc else []:
+        visit(n, None)
     return paras, rows, order
 
 
@@ -98,16 +81,16 @@ def kanji(n: int) -> str:
     return d[n // 10] + "十" + (d[n % 10] if n % 10 else "")
 
 
-def changes(old_md: str, new_md: str, head: str = "", note: str = "") -> list[dict]:
+def changes(old: Document | None, new: Document | None, head: str = "", note: str = "") -> list[dict]:
     """変更の一覧。各項目は op（add／delete／replace）と、単位の種類・位置・前後の内容。
 
-    一つの組（本則、または一つの附則）の本文を比べる。`article`は条の表示名で、`head`（附則なら
+    一つの組（本則、または一つの附則）の本文を比べる。片方の版にない組はNoneとする。`article`は条の表示名で、`head`（附則なら
     見出しのラベル「附則」）を頭に付ける（例: 附則第一条）。条の外の項は`head`（本則なら「本則」）を
     名前とする。`note`は附則が二つ以上あるときの区別の名前。表示名は document.unit_label と揃える。
     変更は、条の本文での順に並べる。
     """
-    op_, or_, order_old = parse(old_md)
-    np_, nr_, norder = parse(new_md)
+    op_, or_, order_old = collect(old)
+    np_, nr_, norder = collect(new)
     out = []
     for k, p in np_.items():
         if k not in op_:
@@ -150,10 +133,11 @@ def changes(old_md: str, new_md: str, head: str = "", note: str = "") -> list[di
     # 両方の版の条を本文での順に並べた位置。概要で、間に変わっていない条を挟まない条を範囲にまとめるのに使う。
     # 条の外の項と、範囲の削除条（第六十六条から第六十八条まで）は範囲にまとめない。
     seq = {a: i for i, a in enumerate(sorted(pos, key=pos.get))}
+    ranges = {n.title for d in (old, new) if d for n in d.children if n.kind == "article" and ":" in n.number}
     for c in out:
         a = c["article"]
-        c["seq"] = seq[a] if a and ":" not in (article_number(a) or ":") else None
-        c["article"] = head + a.split()[0] if a else (head or "本則")
+        c["seq"] = seq[a] if a and a not in ranges else None
+        c["article"] = head + article_name(a) if a else (head or "本則")
         c["note"] = note
         c["head"] = head
     return out

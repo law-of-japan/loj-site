@@ -9,15 +9,18 @@ import datetime as dt
 import os
 import unittest
 
+import packages as pk
 import yaml
 
 from loj_site import changes as c
+from loj_site import document as d
 from loj_site import history as h
 
 REPO = os.environ.get("LOJ_HOLIDAY_REPO",
                       os.path.join(os.path.dirname(__file__), "..", "..", "19480720-law-178"))
 
 
+@pk.needs_validator
 @unittest.skipUnless(os.path.isfile(os.path.join(REPO, "history.yaml")), "祝日法の正本のcheckoutがない")
 class HolidayLaw(unittest.TestCase):
     @classmethod
@@ -26,9 +29,8 @@ class HolidayLaw(unittest.TestCase):
             cls.history = yaml.safe_load(f)
         cls.plan = h.select(cls.history)
 
-    def read(self, rid: str) -> str:
-        with open(os.path.join(REPO, "versions", rid, "main.md"), encoding="utf-8") as f:
-            return f.read()
+    def read(self, rid: str) -> d.Document:
+        return d.read_version(os.path.join(REPO, "versions", rid))[1][0]
 
     def test_twelve_revisions_in_order(self):
         ids = [r["id"] for r in self.plan.listed]

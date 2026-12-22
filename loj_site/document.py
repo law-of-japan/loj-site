@@ -1,71 +1,33 @@
-"""本文を表示のための木に読み、ノードIDを付ける。
+"""検査器の意味ASTから、本文を表示のための木にする。
 
-版パッケージの本文（Markdownと`loj:`の印）から、条・項・号・表・行・セルの木を作る。
-ノードIDは仕様ID-01（`loj-spec/spec/v1alpha2/07-identifiers.md`）による。検査を通った正本を
-読む前提で、表示に要る印だけを読む。本文の文字は変えずに持つ。
+版パッケージの本文（Markdownと`loj:`の印）は読まない。構造・番号・ノードIDは、検査器（loj-validator）が出す
+意味AST（仕様AST-01・ID-01）による。本文の文字は変えずに持つ。
+
+サイトが表示に対応していない構造は、黙って落とさず`Unsupported`とする（docs/policy.md「検査と、表示できない構造」）。
 """
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 
-MARK = re.compile(r"^<!--\s*loj:([a-z-]+)(.*?)-->\s*$")
-ATTR = re.compile(r"(\w+)=(\S+)")
-HEADING = re.compile(r"^(#+)\s*(.*)$")
+import yaml
 
-KANJI_DIGITS = {"〇": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
-KANJI_UNITS = {"十": 10, "百": 100, "千": 1000}
-NUM = "〇一二三四五六七八九十百千"
-ARTICLE = re.compile(rf"^第([{NUM}]+)[条條]((?:の[{NUM}]+)*)(?:\s|$)")
-ARTICLE_RANGE = re.compile(rf"^第([{NUM}]+)[条條]((?:の[{NUM}]+)*)(?:から|乃至)第([{NUM}]+)[条條]((?:の[{NUM}]+)*)まで")
-# 分類（編・章・節・款・目）の見出し（HEAD-01）。rankはHEAD-02、IDの語はID-01による
-DIVISION = re.compile(rf"^第([{NUM}]+)([編章節款目])((?:[のノ][{NUM}]+)*)[ 　]\S")
-DIVISION_KINDS = {"編": (1, "part"), "章": (2, "chapter"), "節": (3, "section"), "款": (4, "subsection"),
-                  "目": (5, "division")}
+from . import validator
 
-
-def kanji_to_int(s: str) -> int:
-    """漢数字（十・百・千の位取り、または「一〇」のような桁並び）を整数にする。"""
-    if not s:
-        raise ValueError("空の漢数字")
-    if not any(ch in KANJI_UNITS for ch in s):
-        return int("".join(str(KANJI_DIGITS[ch]) for ch in s))
-    total, digit = 0, None
-    for ch in s:
-        if ch in KANJI_DIGITS:
-            digit = KANJI_DIGITS[ch]
-        else:
-            total += (1 if digit is None else digit) * KANJI_UNITS[ch]
-            digit = None
-    return total + (digit or 0)
+# 分類（編・章・節・款・目）のrank（HEAD-02）
+DIVISION_RANKS = {"Part": 1, "Chapter": 2, "Section": 3, "Subsection": 4, "Division": 5}
+FRONT = ("EnactStatement", "Toc", "Preamble")      # 本則の前に置く、行のまま出す部分
+BLOCKS = {"Paragraph": "paragraph", "Item": "item", "Table": "table", "Row": "row", "Cell": "cell"}
+# 意味ASTのノードの項目のうち、サイトが読むもの。ほかの項目（`caption`・`role`・`rowspan`等）は表示に対応していない
+FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "key"}
+DELETED = "削除"            # 削除条の本文。仕様（HEAD-04）がこの字に限り、意味ASTは`status`だけで示す
+APPENDIX_HEADING = re.compile(r"^(#{1,6}) (.+)$")   # 附属資料の中の見出し（本文のMarkdownとして残る。HEAD-03）
 
 
-def branch_number(main: str, branches: str) -> str:
-    """「二」「の二」から`2-2`のような番号を作る（枝番号のハイフンは番号の一部）。"""
-    parts = [str(kanji_to_int(main))]
-    parts += [str(kanji_to_int(b)) for b in branches.replace("ノ", "の").split("の") if b]
-    return "-".join(parts)
-
-
-def article_number(heading: str) -> str | None:
-    """条の見出しから、ノードIDの条番号を作る。条でなければNone。"""
-    m = ARTICLE_RANGE.match(heading)
-    if m:
-        return f"{branch_number(m.group(1), m.group(2))}:{branch_number(m.group(3), m.group(4))}"
-    m = ARTICLE.match(heading)
-    if m:
-        return branch_number(m.group(1), m.group(2))
-    return None
-
-
-def division_of(heading: str) -> tuple[int, str, str] | None:
-    """分類の見出しから、(rank, IDの語, 番号)を作る。分類でなければNone。"""
-    m = DIVISION.match(heading)
-    if not m:
-        return None
-    rank, word = DIVISION_KINDS[m.group(2)]
-    return rank, word, branch_number(m.group(1), m.group(3))
+class Unsupported(Exception):
+    """サイトが表示に対応していない構造がある。"""
 
 
 @dataclass
@@ -76,7 +38,7 @@ class Node:
     title: str = ""                   # 条・見出しの見出し文
     text: str = ""                    # 項・号・セル・行の文（本文のまま）
     children: list["Node"] = field(default_factory=list)
-    level: int = 0                    # 見出しの`#`の数（heading）。表示上の深さで、所属には使わない（HEAD-01）
+    level: int = 0                    # 分類でない見出しの段（附則・附属資料の見出しは1）。見た目だけに使う
     rank: int = 0                     # 分類の見出しのrank（編=1〜目=5。HEAD-02）。分類でない見出しは0
     depth: int = 0                    # 見出し・条が入っている見出しの数（分類と、附則の見出し等）
     path: tuple["Node", ...] = ()     # 条・条の外の項が属する分類の見出し（外側から）
@@ -112,7 +74,6 @@ class Document:
     children: list[Node] = field(default_factory=list)
     label: str = ""                   # 附則の見出しの原文のラベル（字間を除く。例: 附則）
     note: str = ""                    # 附則が二つ以上あるとき、区別のために添える名前
-    open: list[Node] = field(default_factory=list)   # 文書の終わりで開いている見出し（分割した次のファイルへ続く）
 
     @property
     def is_supplement(self) -> bool:
@@ -142,102 +103,157 @@ class Document:
         return out
 
 
-def parse(md: str, scope: str, title: str, open_headings: list[Node] | None = None) -> Document:
-    """本文を読む。`open_headings`は、同じscopeの前のファイルの終わりで開いていた見出し（`Document.open`）。
+def _lines(text: str) -> list[str]:
+    """空でない行。行の中の字は変えない。"""
+    return [line for line in text.splitlines() if line.strip()]
 
-    分類の所属は、見出しの`#`の数ではなく分類のrankで決める（HEAD-02）。分類でない見出し（附則の見出し等）は、
-    開いている見出しをすべて閉じ、その後の分類・条を入れる。
-    """
-    doc = Document(scope, title)
-    stack: list[Node] = []           # 条・項・号・表・行・セルの入れ子
-    article: Node | None = None
-    headings: list[Node] = list(open_headings or [])   # 開いている見出し（外側から）
 
-    def divisions() -> tuple[Node, ...]:
-        return tuple(h for h in headings if h.is_division)
+def _check(n: dict):
+    extra = set(n) - FIELDS
+    if extra:
+        raise Unsupported(f"表示に対応していない項目（{'・'.join(sorted(extra))}）がある: {n['id']}")
 
-    def parent_list() -> list[Node]:
-        if stack:
-            return stack[-1].children
-        if article is not None:
-            return article.children
-        return doc.children
 
-    def base_id() -> str:
-        if stack:
-            return stack[-1].id
-        if article is not None:
-            return article.id
-        return scope
+class _Reader:
+    """一つのscope（本則・附則・附属資料）の意味ASTを、`Document`に読む。"""
 
-    def pop_to(kind: str):
-        while stack and stack[-1].kind != kind:
-            stack.pop()
-        if stack:
-            stack.pop()
+    def __init__(self, doc: Document, prefix: str):
+        self.doc, self.prefix = doc, prefix
+        self.open: list[Node] = []          # 開いている見出し（外側から）
 
-    for line in md.splitlines():
-        m = MARK.match(line)
-        if m:
-            name, attrs = m.group(1), dict(ATTR.findall(m.group(2)))
-            if name in ("paragraph", "item", "table"):
-                num = attrs.get("number", "")
-                node = Node(name, f"{base_id()}/{name}/{num}", number=num)
-                if name == "paragraph" and not stack and article is None:
-                    node.path, node.depth = divisions(), len(headings)
-                parent_list().append(node)
-                stack.append(node)
-            elif name == "row":
-                node = Node("row", f"{base_id()}/row/{attrs.get('key', '')}", number=attrs.get("key", ""))
-                parent_list().append(node)
-                stack.append(node)
-            elif name == "cell":
-                row = stack[-1]
-                node = Node("cell", f"{row.id}/cell/{len(row.children) + 1}", number=str(len(row.children) + 1))
-                row.children.append(node)
-                stack.append(node)
-            elif name.startswith("end-") and name[4:] in ("paragraph", "item", "table", "row", "cell"):
-                pop_to(name[4:])
-            continue
-        if not line.strip():
-            continue
-        h = HEADING.match(line)
-        if h:
-            text = h.group(2).strip()
-            stack.clear()
-            num = article_number(text)
-            if num is not None:
-                article = Node("article", f"{scope}/article/{num}", number=num, title=text,
-                               depth=len(headings), path=divisions())
-                doc.children.append(article)
-                continue
-            article = None
-            if doc.is_supplement and not doc.label and not doc.children:
-                doc.label = text.replace("\u3000", "")      # 附則の最初の見出し（HEAD-03）
-            node = Node("heading", "", title=text, level=len(h.group(1)))
-            div = division_of(text)
-            if div:
-                node.rank, word, node.number = div
-                while headings and headings[-1].rank >= node.rank:
-                    headings.pop()
-                parent = headings[-1].id if headings and headings[-1].is_division else scope
-                node.id = f"{parent}/{word}/{node.number}"
-                node.trail = divisions() + (node,)
+    def id(self, n: dict) -> str:
+        return n["id"].removeprefix(self.prefix)
+
+    def divisions(self) -> tuple[Node, ...]:
+        return tuple(h for h in self.open if h.is_division)
+
+    def heading(self, title: str, level: int = 1):
+        """分類でない見出し（附則・附属資料の見出し）。後の分類・条を中に入れる。"""
+        node = Node("heading", "", title=title, level=level)
+        self.doc.children.append(node)
+        self.open = [node]
+
+    def container(self, n: dict):
+        """本則・附則・分類の子を、本文の順に並べる。"""
+        for c in n["content"]:
+            kind = c.get("kind")
+            if kind in DIVISION_RANKS:
+                self.division(c)
+            elif kind == "Article":
+                self.article(c)
+            elif kind == "Paragraph":
+                node = self.block(c)
+                node.path, node.depth = self.divisions(), len(self.open)
+                self.doc.children.append(node)
             else:
-                # 分類でも条でもない見出し: 附則の見出し（HEAD-03）と附属資料の見出し。本則では、形の合わない見出し
-                # （空白のない「第一章総則」、名称のない「第一章」等）は未認識の見出しで、検査（HEAD-01）を通らない
-                headings = []
-            node.depth = len(headings)
-            headings.append(node)
-            doc.children.append(node)
+                raise Unsupported(f"表示に対応していない構造（{kind or '本文'}）がある: {n['id']}")
+
+    def division(self, n: dict):
+        _check(n)
+        node = Node("heading", self.id(n), number=n["number"], title=n["display"], rank=DIVISION_RANKS[n["kind"]],
+                    depth=len(self.open))
+        node.trail = self.divisions() + (node,)
+        self.doc.children.append(node)
+        self.open.append(node)
+        self.container(n)
+        self.open.pop()
+
+    def article(self, n: dict):
+        _check(n)
+        node = Node("article", self.id(n), number=n["number"], title=n["display"], depth=len(self.open),
+                    path=self.divisions())
+        if n["status"] == "deleted":
+            node.children.append(Node("line", "", text=DELETED))
+        node.children += [self.block(c) for c in n["content"]]
+        self.doc.children.append(node)
+
+    def block(self, n: dict) -> Node:
+        """項・号・表・行・セル。"""
+        if n["kind"] not in BLOCKS:
+            raise Unsupported(f"表示に対応していない構造（{n['kind']}）がある: {n['id']}")
+        _check(n)
+        node = Node(BLOCKS[n["kind"]], self.id(n), number=n.get("key") or n["number"])
+        for c in n["content"]:
+            if "kind" in c:
+                node.children.append(self.block(c))
+                continue
+            text = "".join(_lines(c["text"]))
+            if text and node.children:
+                # 文と子の順を保てない（`Node.text`は子より前に出る）
+                raise Unsupported(f"表示に対応していない構造（号・表の後に続く本文）がある: {n['id']}")
+            node.text += text
+        return node
+
+    def appendix(self, n: dict):
+        """附属資料。構造を記録した表と、行のままの本文を、出現の順に並べる。"""
+        for c in n["content"]:
+            if "kind" in c:
+                self.doc.children.append(self.block(c))
+                continue
+            for line in _lines(c["text"]):
+                h = APPENDIX_HEADING.match(line)
+                self.doc.children.append(Node("heading", "", title=h.group(2), level=len(h.group(1))) if h
+                                         else Node("line", "", text=line))
+
+
+def from_ast(ast: dict, titles: dict[str, str] | None = None) -> list[Document]:
+    """意味ASTを、scope（本則・附則・附属資料）ごとの`Document`にする。
+
+    `titles`は附則の`key`ごとの名前（`supplements[].title`）。附則が二つ以上あるときに、区別のために添える。
+    """
+    root = ast["root"]
+    prefix = root["id"] + "/"
+    docs: list[Document] = []
+    front: list[Node] = []
+    for n in root["content"]:
+        kind = n.get("kind")
+        scope = n.get("id", "").removeprefix(prefix)
+        if kind in FRONT:
+            _check(n)
+            for c in n["content"]:
+                if "text" not in c:
+                    raise Unsupported(f"表示に対応していない構造（{c['kind']}）がある: {n['id']}")
+                front += [Node("line", "", text=line) for line in _lines(c["text"])]
             continue
-        if stack:
-            cur = stack[-1]
-            cur.text += line
+        if kind not in ("MainProvision", "SupplementaryProvision", "AppendedMaterial"):
+            raise Unsupported(f"表示に対応していない構造（{kind or '本文'}）がある: {root['id']}")
+        _check(n)
+        doc = Document(scope, "本則")
+        reader = _Reader(doc, prefix)
+        if kind == "MainProvision":
+            doc.children += front
+            reader.container(n)
+        elif kind == "SupplementaryProvision":
+            doc.label = n["display"].replace("\u3000", "")
+            doc.title = ((titles or {}).get(scope.partition("/")[2]) or "附則").replace("\u3000", "")
+            reader.heading(n["display"])
+            reader.container(n)
         else:
-            parent_list().append(Node("line", "", text=line))
-    doc.open = headings
-    return doc
+            doc.title = n["display"].replace("\u3000", "")
+            reader.heading(n["display"])
+            reader.appendix(n)
+        docs.append(doc)
+    supplements = [d for d in docs if d.is_supplement]
+    if len(supplements) > 1:
+        for d in supplements:
+            d.note = d.title
+    return docs
+
+
+def read_version(package: str) -> tuple[dict, list[Document]]:
+    """版パッケージを検査器で検査し、法令の情報（意味ASTの`law`）と、scopeごとの`Document`を返す。
+
+    検査に合格しなければ`validator.NotConforming`とする。附則の名前（`supplements[].title`）は意味ASTに
+    ないので、`law.yaml`から読む。
+    """
+    ast = validator.read_ast(package)
+    with open(os.path.join(package, "law.yaml"), encoding="utf-8") as f:
+        manifest = yaml.safe_load(f)
+    titles = {s["key"]: s.get("title") or "" for s in manifest.get("supplements") or []}
+    try:
+        return ast["law"], from_ast(ast, titles)
+    except Unsupported as e:
+        raise Unsupported(f"{package}: {e}") from e
 
 
 def outline(units: list) -> list:
@@ -264,40 +280,9 @@ def outline(units: list) -> list:
     return root
 
 
-def scope_title(law: dict, scope: str) -> str:
-    if scope == "main":
-        return "本則"
-    kind, _, key = scope.partition("/")
-    items = law.get("supplements" if kind == "supplement" else "appendices", []) or []
-    for s in items:
-        if s.get("key") == key:
-            t = (s.get("title") or ("附則" if kind == "supplement" else key)).replace("　", "")
-            return t
-    return "附則" if kind == "supplement" else scope
-
-
-def read_version(law: dict, read) -> list[Document]:
-    """版パッケージの`law.yaml`の`documents`の順に、本文を読む。`read(path)`は本文の文字列を返す。
-
-    附則の見出しは、その附則の最初のファイルにだけある（HEAD-03）。後続のファイルにも同じラベルを付ける。
-    附則が二つ以上あるときは、区別のために`supplements[].title`を添える。
-    """
-    docs = []
-    labels: dict[str, str] = {}
-    open_headings: dict[str, list[Node]] = {}
-    for d in law.get("documents", []):
-        scope = d["parent"]
-        doc = parse(read(d["path"]), scope, scope_title(law, scope), open_headings.get(scope))
-        open_headings[scope] = doc.open
-        if doc.is_supplement:
-            doc.label = labels.setdefault(scope, doc.label or "附則")
-        docs.append(doc)
-    supplements = {d.scope for d in docs if d.is_supplement}
-    if len(supplements) > 1:
-        for doc in docs:
-            if doc.is_supplement:
-                doc.note = doc.title
-    return docs
+def article_name(title: str) -> str:
+    """条の見出しから、`（見出し）`を除いた名前（例: `第三条（定義）`から`第三条`）。"""
+    return re.split(r"[\s（]", title, maxsplit=1)[0]
 
 
 def unit_label(node: Node, doc: Document) -> str:
@@ -312,7 +297,7 @@ def unit_label(node: Node, doc: Document) -> str:
     else:
         head, tail = "", ""
     if node.kind == "article":
-        return head + (node.title.split()[0] if node.title else f"第{node.number}条") + tail
+        return head + (article_name(node.title) if node.title else f"第{node.number}条") + tail
     if node.kind == "paragraph":
         if doc.is_supplement:
             return head + (f"第{to_kanji(int(node.number))}項" if node.number.isdigit() else "") + tail
