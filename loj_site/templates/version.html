@@ -64,6 +64,7 @@
 <section class="block" id="conditions">
   <h2>適用の条件</h2>
   {% for c in rev.conditions %}
+  {% if rev.condition_scope(c) %}<p>対象: {{ rev.condition_scope(c) }}</p>{% endif %}
   <blockquote class="condition">{{ c.text }}</blockquote>
   {{ m.sources(law.source_refs(c.evidence)) }}
   {% endfor %}

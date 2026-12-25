@@ -48,6 +48,11 @@ class Select(unittest.TestCase):
         self.assertEqual([r["id"] for r in plan.listed], ["a", "w"])
         self.assertEqual([r["id"] for r, _ in plan.unlisted], ["z"])
         self.assertEqual(plan.concurrent, {"w": ["z"]})
+        self.assertEqual(h.current(plan, dt.date(2001, 1, 1))["id"], "w")
+        hist["revisions"][-1]["applicability"] = cond       # どちらにも条件があれば、どちらも並べない
+        plan = h.select(hist)
+        self.assertEqual([r["id"] for r in plan.listed], ["a"])
+        self.assertEqual([r["id"] for r, _ in plan.unlisted], ["z", "w"])
 
     def test_undated_revisions(self):
         """施行日だけが確定しない、本文のある版を別に並べる（docs/policy.md「施行日の確定しない版」）。"""

@@ -91,6 +91,12 @@ class Rev:
         """適用の条件（`{scope, text, evidence, …}`）。記録されていなければ空（docs/policy.md「適用の条件がある版」）。"""
         return self.data["applicability"].get("conditions", []) if hi.has_conditions(self.data) else []
 
+    @staticmethod
+    def condition_scope(condition: dict) -> str:
+        """適用の条件の対象の範囲の原文（`scope.text`）。条件の原文に同じ字句があれば、二度言わないよう空にする。"""
+        scope = (condition.get("scope") or {}).get("text") or ""
+        return "" if scope in condition.get("text", "") else scope
+
     @property
     def date(self) -> str:
         """確定施行日（YYYY-MM-DD）。施行日の確定しない版では空。"""

@@ -41,5 +41,12 @@ class RevisionName(unittest.TestCase):
         self.assertEqual(m.revision_name(r, REGISTRY), "制定（昭和23年9月28日官報正誤反映）")
 
 
+class ConditionScope(unittest.TestCase):
+    def test_shown_only_when_not_in_text(self):
+        """対象の範囲は、条件の原文にない字句のときだけ添える（docs/policy.md「適用の条件がある版」）。"""
+        self.assertEqual(m.Rev.condition_scope({"scope": {"text": "第三条"}, "text": "なお従前の例による。"}), "第三条")
+        self.assertEqual(m.Rev.condition_scope({"scope": {"text": "第三条"}, "text": "第三条の規定は、適用しない。"}), "")
+
+
 if __name__ == "__main__":
     unittest.main()
