@@ -254,6 +254,12 @@ class FromAstTest(unittest.TestCase):
     def test_deleted_article(self):
         doc = pk.main("## 第一条\n" + pk.PARA.format(1, "本文。") + "## 第二条\n削除\n")
         self.assertEqual(doc.units()[1].plain(), "第二条\n削除")
+        self.assertEqual([u.is_deleted for u in doc.units()], [False, True])
+
+    def test_line_break_in_cell(self):
+        """欄の中の改行を残す（docs/policy.md「本文と、本文の外の文」）。"""
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "次の表による。\n" + pk.table([("aaaa", ["あ", "六　い\n七　う"])])))
+        self.assertEqual([n.text for n in doc.units()[0].walk() if n.kind == "cell"], ["あ", "六　い\n七　う"])
 
     def test_front_matter_comes_before_main(self):
         doc = pk.main("<!-- loj:toc -->\n第一章　総則\n第二章　雑則\n<!-- loj:end-toc -->\n" + pk.MAIN)

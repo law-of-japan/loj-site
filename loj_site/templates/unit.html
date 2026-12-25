@@ -30,6 +30,8 @@
   {% endif %}
 {% endif %}
 
+{{ m.conditions_notice(rev, u('laws', law.rid, 'v', rev.id)) }}
+
 <div class="law-text unit">{{ m.node(unit.node, top=2, from_depth=unit.node.depth) }}</div>
 
 {{ m.share(cfg.abs('laws', law.rid, 'text', unit.id) if not fixed or same in ("same", "different") else None, cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id)) }}
@@ -49,7 +51,7 @@
       <div class="tl-date">{{ jp(h.rev.date) }}{% if h.rev.id == here_id %} <span class="chip">{{ 'この版' if fixed else '今の条文' }}</span>{% endif %}</div>
       <div class="tl-body">
         {% if h.state == "enacted" %}制定
-        {% elif h.rev.relation %}<a href="{{ u('laws', law.rid, 'amendments', h.rev.relation['from']['id']) }}">{{ amending_label(h.rev.relation) }}</a>{{ {'added': 'で加わった', 'changed': 'で改められた', 'deleted': 'でなくなった', 'unknown': 'による改正', 'resumed': 'による改正の後'}[h.state] }}
+        {% elif h.rev.relation %}<a href="{{ u('laws', law.rid, 'amendments', h.rev.relation['from']['id']) }}">{{ amending_label(h.rev.relation) }}</a>{{ {'added': 'で加わった', 'changed': 'で改められた', 'deleted': 'でなくなった', 'repealed': 'で削除された', 'unknown': 'による改正', 'resumed': 'による改正の後'}[h.state] }}
         {% elif h.state == "unknown" %}{{ h.rev.name }}
         {% elif h.state == "resumed" %}{{ h.rev.name }}の版
         {% endif %}

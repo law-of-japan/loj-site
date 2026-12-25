@@ -4,7 +4,7 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 
 - 正本（各法令リポジトリと[登録台帳](https://github.com/law-of-japan/loj-registry)）と、編集の層（[loj-notes](https://github.com/law-of-japan/loj-notes)）を読んで、静的なHTMLを作る。
 - 本サイトは正本ではない。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）である。
-- 状態: 試作。祝日法（`19480720-law-178`）と民法（`18960427-law-89`）を載せる。民法は、制定時の版と明治31年法律第9号（第四編・第五編）による改正後の版（どちらも明治31年7月16日施行）を収録した。それより後の改正は収録していないので、収録を確認するまでは今の条文とせず、版ページにだけ本文を出す（[docs/policy.md](docs/policy.md)「収録を確認していない法令」）。
+- 状態: 試作。祝日法（`19480720-law-178`）・民法（`18960427-law-89`）・皇室典範（`qzsqt2agfh`）を載せる。民法は、制定時の版と明治31年法律第9号（第四編・第五編）による改正後の版（どちらも明治31年7月16日施行）を収録した。それより後の改正は収録していないので、収録を確認するまでは今の条文とせず、版ページにだけ本文を出す（[docs/policy.md](docs/policy.md)「収録を確認していない法令」）。皇室典範は、制定時の版から令和8年法律第66号による改正後の版までの四つを収録したが、改正の網羅を確認していないので、同じ扱いとする。
 - 閲覧サイト独自の方針（見せ方と作り方の判断）と、検討中の論点は[docs/policy.md](docs/policy.md)にある。
 
 ## 作るもの
@@ -39,7 +39,7 @@ python -m http.server 8000 --directory dist
 - 版パッケージは[検査器](#検査器)で検査して読む。載せる版が検査に合格しないとき、表示に対応していない構造があるときは、生成を止める（[docs/policy.md](docs/policy.md#検査と表示できない構造)）。
 - 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
 - 収録を確認した日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
-- 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。
+- 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。皇室典範（第十二条及び第十三条）が当たるので、公開の設定（`config.json`）のままではWindowsで生成できない。CIでも、生成はLinuxだけで確かめる。
 
 ## 毎日の作り直し
 
@@ -91,7 +91,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。民法の正本で確かめる試験は、あわせて`18960427-law-89`を要る。
+祝日法の正本で確かめる試験は、checkoutがなければ飛ばす。`tests/test_holiday_law.py`は`../19480720-law-178`（または環境変数`LOJ_HOLIDAY_REPO`）、`tests/test_build.py`は`..`（または`LOJ_ROOT`）の下に`19480720-law-178`・`loj-registry`・`loj-notes`を要る。民法の正本で確かめる試験は、あわせて`18960427-law-89`を要る。皇室典範の正本で確かめる試験は、`qzsqt2agfh`を要り、Windowsでは飛ばす。
 
 版パッケージを読む試験は、[検査器](#検査器)を取得していなければ飛ばす（環境変数`LOJ_REQUIRE_VALIDATOR=1`のときは、飛ばさずに失敗させる。CIではこうする）。
 

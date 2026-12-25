@@ -67,6 +67,18 @@ class Plan:
     undated: list[dict] = field(default_factory=list)  # 施行日だけが確定しない、本文のある版（記録の順）
 
 
+def has_conditions(r: dict) -> bool:
+    """適用の条件（改正法の経過措置等）が記録されている版か（loj-spec HIST-07）。"""
+    return (r.get("applicability") or {}).get("state") == "conditions"
+
+
+def siblings(r: dict, revs: list[dict]) -> list[str]:
+    """併存する版（同じ基礎の版を持つ、`status: active`の別の版）のrevision_id。"""
+    b = based_on_id(r)
+    return sorted(o["id"] for o in revs
+                  if o is not r and o.get("status") == "active" and based_on_id(o) == b) if b else []
+
+
 def is_undated(r: dict) -> bool:
     """施行日の確定しない版のうち、版ページに本文を出す版（docs/policy.md「施行日の確定しない版」）。
 
@@ -74,7 +86,7 @@ def is_undated(r: dict) -> bool:
     """
     return (r.get("status") == "active" and not is_confirmed_date(r.get("effective"))
             and text_status(r) != "absent"
-            and (r.get("applicability") or {}).get("state") != "conditions")
+            and not has_conditions(r))
 
 
 def select(history: dict) -> Plan:
@@ -82,7 +94,9 @@ def select(history: dict) -> Plan:
 
     1. `status: active`でない版は含めない。
     2. 施行時点が確定日でない版は含めない。
-    3. 適用の条件が記録されている版（`applicability.state: conditions`）は含めない。
+    3. 適用の条件が記録されている版（`has_conditions`）は、併存する版（同じ基礎の版を持つ、
+       `status: active`の別の版）があれば含めない。一本の列に並べると、どちらが先かを決めることになるためである。
+       併存する版がなければ含め、条件の原文をページで示す（docs/policy.md「適用の条件がある版」）。
     4. 残りを確定施行日の順に並べる。同日内は`basedOn`の先後を守り、次に置ける版が
        複数ならrevision_idの順とする。
 
@@ -102,9 +116,9 @@ def select(history: dict) -> Plan:
         elif not is_confirmed_date(r.get("effective")):
             eff = r.get("effective") or {}
             unlisted.append((r, f"施行時点が確定日でない（state: {eff.get('state')}。原表記: {tp_raw(eff) or '—'}）"))
-        elif (r.get("applicability") or {}).get("state") == "conditions":
+        elif has_conditions(r) and siblings(r, revs):
             conds = [c.get("text", "") for c in r["applicability"].get("conditions", [])]
-            unlisted.append((r, "適用の条件が記録されている。条件: " + " ／ ".join(conds)))
+            unlisted.append((r, "適用の条件が記録されていて、併存する版がある。条件: " + " ／ ".join(conds)))
         else:
             listed.append(r)
 
@@ -124,11 +138,7 @@ def select(history: dict) -> Plan:
     # 併存する版（同じ基礎の版を持つ版）
     concurrent: dict[str, list[str]] = {}
     for r in ordered:
-        b = based_on_id(r)
-        if b is None:
-            continue
-        others = sorted(o["id"] for o in revs
-                        if o is not r and o.get("status") == "active" and based_on_id(o) == b)
+        others = siblings(r, revs)
         if others:
             concurrent[r["id"]] = others
 

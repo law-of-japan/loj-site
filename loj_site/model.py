@@ -87,6 +87,11 @@ class Rev:
         return not hi.is_confirmed_date(self.data.get("effective"))
 
     @property
+    def conditions(self) -> list[dict]:
+        """適用の条件（`{scope, text, evidence, …}`）。記録されていなければ空（docs/policy.md「適用の条件がある版」）。"""
+        return self.data["applicability"].get("conditions", []) if hi.has_conditions(self.data) else []
+
+    @property
     def date(self) -> str:
         """確定施行日（YYYY-MM-DD）。施行日の確定しない版では空。"""
         return "" if self.undated else self.data["effective"]["value"]
@@ -363,7 +368,7 @@ def blocks(node: Node) -> list[tuple[str, str, str, Node]]:
     out = []
     if node.kind == "article":
         out.append((node.id, "title", node.title, node))
-    if node.kind in ("paragraph", "item") and node.text:
+    if node.kind in ("paragraph", "item", "line") and node.text:      # 行は、条の中では削除条の「削除」だけ
         out.append((node.id, node.kind, node.text, node))
     if node.kind == "row":
         out.append((node.id, "row", node.plain(), node))
@@ -457,7 +462,7 @@ def compare_units(old: Rev, new: Rev) -> list[dict]:
         if a and b and all(r["state"] == "same" for r in rows):
             rows.append({"state": "spans"})             # 字は同じで、表のセルの結合だけが違う
         out.append({"id": uid, "label": (b or a).label, "state": "added" if not a else "deleted" if not b else "changed",
-                    "rows": fold_same_rows(rows)})
+                    "is_deleted": bool(b) and b.node.is_deleted, "rows": fold_same_rows(rows)})
     return out
 
 
@@ -503,6 +508,8 @@ def unit_history(law: Law, uid: str) -> list[dict]:
             gaps = []
         elif text != last:
             state = "added" if last is None and text is not None else "deleted" if text is None else "changed"
+            if u and u.node.is_deleted:
+                state = "repealed"
             if rev.index == 0:
                 state = "enacted"
             out.append({"rev": rev, "state": state, "present": text is not None})

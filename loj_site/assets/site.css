@@ -247,6 +247,8 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 .lojnote .by { margin-left: 0; }
 .summary { font-size: 0.9375rem; }
 
+.condition { margin: 0.5em 0; padding: 0.75em 1em; border-left: calc(5 / 16 * 1rem) solid var(--rule); background: var(--paper); }
+
 /* notice block and bands */
 .notice { border: 1px solid var(--info-border); border-left-width: calc(5 / 16 * 1rem); background: var(--info-bg); padding: 0.75rem 1rem; margin-bottom: 1.5rem; }
 .notice.warn { border-color: var(--warn); background: var(--paper); }
@@ -284,6 +286,8 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 .para { position: relative; }
 .para > p, .item > p { margin: 0 0 0.25em; padding-left: 1em; text-indent: -1em; }
 .item { padding-left: 1em; }
+/* a line break in the text is part of the law (loj-spec MD-04) */
+.para > p, .item > p, .law-table td, .cmp-table td { white-space: pre-line; }
 .unit-link:any-link { position: absolute; left: -1.4em; color: var(--muted); text-decoration: none; font-size: 0.85em; }
 .table-wrap { overflow-x: auto; margin: 0.5em 0 0.75em 1em; }
 .law-table { border-collapse: collapse; font-size: 0.9375em; line-height: var(--line-height-160); }
