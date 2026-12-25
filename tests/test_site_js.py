@@ -48,6 +48,21 @@ class Browser(unittest.TestCase):
         return r, out
 
 
+class LineBreaks(Browser):
+    """本文の改行が、site.cssで行を分けて表示されること（docs/policy.md「本文と、本文の外の文」）。"""
+
+    def test_line_breaks_are_shown(self):
+        css = (ASSETS / "site.css").read_text(encoding="utf-8")
+        row = "<tr><td>六　い\n七　う</td><td>六　い\n七　う</td><td>六　い\n七　う</td></tr>"
+        body = (f"<style>{css}</style><table class='law-table'>{row}</table><table class='law-table has-spans'>{row}</table>"
+                f"<table class='cmp-table'>{row}</table><div class='para'><p>六　い\n七　う</p></div>"
+                "<div class='item'><p>六　い\n七　う</p></div><blockquote class='condition'>六　い\n七　う</blockquote>"
+                "<span class='condition-text'>六　い\n七　う</span>")
+        r, _ = self.run_probe(body, after="r.t=[...document.querySelectorAll('td,.para>p,.item>p,.condition,.condition-text')]"
+                                          ".map((e)=>e.innerText);")
+        self.assertEqual(r["t"], ["六　い\n七　う"] * 13)
+
+
 # 畳んだ中を指すリンク（reveal）
 FOLDS = """
 <details id="outer"><summary>外</summary>

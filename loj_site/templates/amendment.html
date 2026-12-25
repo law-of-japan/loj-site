@@ -76,7 +76,7 @@
     <div><dt>改正法</dt><dd><a href="{{ u('laws', rel['from']['id']) }}">{{ amending_label(rel) }}</a></dd></div>
     {% if promulgated.value %}<div><dt>公布</dt><dd>{{ jp(promulgated.value) }}{% if (promulgated.verification or {}).state == 'unverified' %}（官報の発行日とはまだ照合していない）{% endif %}</dd></div>{% endif %}
     <div><dt>施行</dt><dd>{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}</dd></div>
-    {% if rev.conditions %}<div><dt>適用の条件</dt><dd>{% for c in rev.conditions %}{% if rev.condition_scope(c) %}対象: {{ rev.condition_scope(c) }}<br>{% endif %}{{ c.text }}{% for s in law.source_refs(c.evidence) %}（{{ s.title }}{% if s.locator %} {{ s.locator }}{% endif %}）{% endfor %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>{% endif %}
+    {% if rev.conditions %}<div><dt>適用の条件</dt><dd>{% for c in rev.conditions %}{% if rev.condition_scope(c) %}対象: {{ rev.condition_scope(c) }}<br>{% endif %}<span class="condition-text">{{ c.text }}</span>{% for s in law.source_refs(c.evidence) %}（{{ s.title }}{% if s.locator %} {{ s.locator }}{% endif %}）{% endfor %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>{% endif %}
     <div><dt>版</dt><dd>{% if rev.prev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">改正前の全文</a>{% else %}改正前の本文は収録していない{% endif %} · {% if rev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.id) }}">改正後の全文</a>{% else %}改正後の本文は収録していない{% endif %}</dd></div>
   </dl>
   <h3>改正の指示（改正法の文）</h3>

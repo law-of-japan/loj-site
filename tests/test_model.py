@@ -41,6 +41,15 @@ class RevisionName(unittest.TestCase):
         self.assertEqual(m.revision_name(r, REGISTRY), "制定（昭和23年9月28日官報正誤反映）")
 
 
+class LineBreaks(unittest.TestCase):
+    def test_excerpts_are_one_line(self):
+        """読む助けの書き出しでは、本文の改行を空白にする。本文（`Node.text`）は変えない。"""
+        node = m.Node("article", "main/article/1", children=[m.Node("paragraph", "p", text="一行目\n二行目")])
+        self.assertEqual(m.preview(node), "一行目 二行目")
+        self.assertEqual(m.excerpt(node), "一行目 二行目")
+        self.assertEqual(node.children[0].text, "一行目\n二行目")
+
+
 class ConditionScope(unittest.TestCase):
     def test_shown_only_when_not_in_text(self):
         """対象の範囲は、条件の原文にない字句のときだけ添える（docs/policy.md「適用の条件がある版」）。"""

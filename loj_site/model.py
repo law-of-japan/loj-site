@@ -295,7 +295,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         else:
             text = ch.headline(rev.changes) if rev.comparable else ""
             if text:
-                rev.headline = {"text": text, "by": "machine", "sources": []}
+                rev.headline = {"text": _one_line(text), "by": "machine", "sources": []}
             else:
                 text = ch.title_headline(amending_label(rev.relation, registry), ch.places(rev.changes))
                 rev.headline = {"text": text, "by": "title", "sources": []}
@@ -534,6 +534,11 @@ def here_in(history: list[dict], rev: "Rev") -> str | None:
     return found
 
 
+def _one_line(t: str) -> str:
+    """書き出しや一言に使うとき、本文の改行を空白にする。そのままだと、ブラウザが前後の行をつないで見せることがある。"""
+    return t.replace("\n", " ")
+
+
 def _cut(t: str, limit: int, more: bool = False) -> str:
     """先頭から`limit`字で切り、続きがあれば「…」を付ける。字は変えない。"""
     end = limit
@@ -546,7 +551,7 @@ def _cut(t: str, limit: int, more: bool = False) -> str:
 
 
 def _texts(node: Node) -> list[str]:
-    return [n.text for n in node.walk() if n.kind in ("paragraph", "item") and n.text]
+    return [_one_line(n.text) for n in node.walk() if n.kind in ("paragraph", "item") and n.text]
 
 
 def preview(node: Node, limit: int = 48) -> str:
@@ -565,7 +570,7 @@ def excerpt(node: Node, limit: int = 100) -> str:
     for n in node.walk():
         if n is node or n.kind in ("article", "paragraph", "item"):
             if n.kind in ("paragraph", "item") and n.text:
-                texts.append(n.text)
+                texts.append(_one_line(n.text))
         elif n.text or n.children:
             more = True
             break
