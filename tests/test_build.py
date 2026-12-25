@@ -1169,6 +1169,152 @@ class CivilCodeSite(unittest.TestCase):
 
 
 @pk.needs_validator
+class MergedCellsSite(unittest.TestCase):
+    """結合したセルのある表と、e-Gov法令検索へのリンク（docs/policy.md「表」「e-Gov法令検索へのリンク」）。
+
+    改正で、上欄が二行に掛かる組に一行を加え、もう一行の下欄を改める。
+    """
+
+    RID = "18960427-law-89"
+    ROWS = {"7m3x9k2t": [("aaaa", [("第一項", "rowspan=2"), "皇太子", "皇嗣"]), ("bbbb", ["皇孫", "皇嗣の子"]),
+                         ("cccc", [("備考", "colspan=2"), "なし"])],
+            "a1mend00": [("aaaa", [("第一項", "rowspan=3"), "皇太子", "皇嗣"]), ("bbbb", ["皇孫", "皇嗣の孫"]),
+                         ("dddd", ["東宮", "皇嗣の宮"]), ("cccc", [("備考", "colspan=2"), "なし"])]}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp(prefix="loj-root-")
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        write_fixture(cls.root, cls.RID, f"""schemaVersion: loj-history/v1alpha1
+record:
+  id: {cls.RID}
+  label: 民法
+sources: []
+relations:
+- id: rel-amend
+  kind: amends
+  from:
+    id: 18980621-law-9
+    label: 明治三十一年法律第九号
+  to:
+    id: {cls.RID}
+  items: []
+revisions:
+- id: 7m3x9k2t
+  label: 制定時
+  origin: enactment
+  effective:
+    state: date
+    precision: day
+    value: '1898-07-16'
+  text:
+    status: complete
+  status: active
+- id: a1mend00
+  label: 改正後
+  basedOn: 7m3x9k2t
+  basis:
+  - relation: rel-amend
+  effective:
+    state: date
+    precision: day
+    value: '1900-01-01'
+  text:
+    status: complete
+  status: active
+coverage:
+  state: confirmed
+""", list(cls.ROWS))
+        for rev, rows in cls.ROWS.items():
+            with open(os.path.join(cls.root, cls.RID, "versions", rev, "main.md"), "a", encoding="utf-8", newline="\n") as f:
+                f.write("#### 第三條\n" + pk.PARA.format(1, "次の表のとおり読み替える。\n" + pk.table(rows)))
+        cls.build()
+
+    @classmethod
+    def build(cls):
+        b.build(cls.root, cls.out, b.Config("https://example.org", "", "テスト", [cls.RID]), dt.date(2026, 12, 6))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+        shutil.rmtree(cls.out, ignore_errors=True)
+
+    def read(self, *parts: str) -> str:
+        with open(os.path.join(self.out, "laws", self.RID, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_table_on_text_pages(self):
+        """法令ページ・版ページ・条ページ・版の中の条で、セルを結合したまま出し、続く欄の字を繰り返さない。"""
+        for parts, span in (((), 3), (("v", "a1mend00"), 3), (("text", "main", "article", "3"), 3),
+                            (("v", "7m3x9k2t"), 2), (("v", "7m3x9k2t", "text", "main", "article", "3"), 2)):
+            with self.subTest(parts):
+                html = self.read(*parts)
+                table = html[html.index('<table class="law-table has-spans"'):html.index("</table>")]
+                self.assertIn(f'<td rowspan="{span}">第一項</td><td>皇太子</td><td>皇嗣</td>', table)
+                self.assertIn('<td colspan="2">備考</td><td>なし</td>', table)
+                self.assertEqual(table.count("第一項"), 1)
+
+    def test_comparison(self):
+        """新旧対照の行に、続く欄の字を、本文と区別して補う。結合の範囲だけが変わった行は畳む。"""
+        html = self.read("amendments", "18980621-law-9")
+        carried = '<span class="carried">（第一項）</span>'
+        self.assertIn(f'<td class="old">{carried} ｜ 皇孫 ｜ 皇嗣の<mark class="chg">子</mark></td>', html)
+        self.assertIn(f'<td class="new">{carried} ｜ 皇孫 ｜ 皇嗣の<mark class="chg">孫</mark></td>', html)
+        self.assertRegex(html, r'<td class="new"><span class="carried">（</span><span class="carried"><mark class="chg">第一項</mark></span>'
+                               r'<span class="carried">）</span><mark class="chg"> ｜ 東宮 ｜ 皇嗣の宮</mark></td>')
+        self.assertNotIn("皇太子", html)
+        self.assertEqual(html.count("（変更のない表の行 1）"), 2)
+
+    def test_only_merging_differs(self):
+        """字が同じで結合だけが違う版を、同じ条文としない（帯・変遷・新旧対照）。"""
+        path = os.path.join(self.root, self.RID, "versions", "a1mend00", "main.md")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        old, new = pk.table(self.ROWS["a1mend00"]), pk.table([
+            ("aaaa", ["第一項", "皇太子", "皇嗣"]), ("bbbb", ["第一項", "皇孫", "皇嗣の子"]), self.ROWS["7m3x9k2t"][2]])
+        self.assertIn(old, text)
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text.replace(old, new))
+            self.build()
+            unit = self.read("v", "7m3x9k2t", "text", "main", "article", "3")
+            self.assertNotIn("今の条文と同じです", unit)
+            self.assertIn("今の条文と同じです", self.read("v", "7m3x9k2t", "text", "main", "article", "1"))
+            self.assertIn("1900年（明治33年）1月1日", unit[unit.index("この条の変遷"):])
+            html = self.read("amendments", "18980621-law-9")
+            self.assertIn("（変更のない表の行 3）", html)
+            self.assertIn("（字は同じで、表の欄の結合だけが違う）", html)
+            self.assertNotIn("変わった箇所", html)
+        finally:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            self.build()
+
+    def test_egov_link(self):
+        """法令IDは、登録台帳の確かめた外部識別子からだけ読む。"""
+        path = os.path.join(self.root, "loj-registry", "records", f"{self.RID}.yaml")
+        with open(path, encoding="utf-8") as f:
+            record = f.read()
+        self.assertNotIn("ほかのサイト", self.read())
+        item = "- {{issuer: {}, kind: {}, value: {}, evidence: [], verification: {{state: {}}}}}\n"
+        try:
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("externalIds:\n" + item.format("egov", "law", "129AC0000000089", "confirmed")
+                        + item.format("egov", "law", "000AC0000000001", "unverified")
+                        + item.format("other", "law", "000AC0000000002", "confirmed"))
+            self.build()
+            html = self.read()
+            self.assertIn('<dt>ほかのサイト</dt><dd><a class="ext" href="https://laws.e-gov.go.jp/law/129AC0000000089" '
+                          'rel="noopener">e-Gov法令検索の同じ法令</a>（LoJの本文の出典ではない）</dd>', html)
+            self.assertNotIn("000AC", html)
+            self.assertNotIn("e-gov.go.jp", self.read("v", "a1mend00"))
+        finally:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(record)
+            self.build()
+
+
+@pk.needs_validator
 class StopBuild(unittest.TestCase):
     """検査に合格しない版・表示できない構造があれば、生成を止め、前に作った`--out`を残す（docs/policy.md）。"""
 

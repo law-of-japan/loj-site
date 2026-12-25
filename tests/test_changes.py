@@ -40,6 +40,51 @@ def main_changes(old: str, new: str) -> list[dict]:
     return c.changes(pk.main(old), pk.main(new))
 
 
+def spans(rows: list[tuple[str, list]]) -> str:
+    return "## 第三条\n" + pk.PARA.format(1, "次の表のとおり読み替える。\n" + pk.table(rows))
+
+
+A, B = ("aaaa", [("第一項", "rowspan=2"), "皇太子", "皇嗣"]), ("bbbb", ["皇孫", "皇嗣の子"])
+
+
+@pk.needs_validator
+class MergedCells(unittest.TestCase):
+    """上の行から欄が続く表（読替えの表等）の変更。"""
+
+    def one(self, old: list, new: list) -> tuple[list, str | None]:
+        cs = main_changes(spans(old), spans(new))
+        return [(x["op"], x["key"]) for x in cs], c.headline(cs)
+
+    def test_add_and_delete_in_group(self):
+        """またがる欄は行の名前にしない。またがる行の数だけが変わった行は、変わったと数えない。"""
+        three = [("aaaa", [("第一項", "rowspan=3"), "皇太子", "皇嗣"]), B, ("cccc", ["東宮", "皇嗣の宮"])]
+        self.assertEqual(self.one([A, B], three), ([("add", "cccc")], "第三条の表の「第一項」に「東宮」（皇嗣の宮）を加える。"))
+        self.assertEqual(self.one(three, [A, B]), ([("delete", "cccc")], "第三条の表の「第一項」から「東宮」（皇嗣の宮）を削る。"))
+
+    def test_first_row_deleted(self):
+        """組の一行目が削られ、続いていた欄のセルが次の行に移っても、次の行は変わったと数えない。"""
+        self.assertEqual(self.one([A, B], [("bbbb", ["第一項", *B[1]])]),
+                         ([("delete", "aaaa")], "第三条の表の「第一項」から「皇太子」（皇嗣）を削る。"))
+
+    def test_continued_row_replaced(self):
+        self.assertEqual(self.one([A, B], [A, ("bbbb", ["皇孫", "皇嗣の孫"])]),
+                         ([("replace", "bbbb")], "第三条の表の「第一項」の「皇孫」を「皇嗣の子」から「皇嗣の孫」に改める。"))
+
+    def test_shared_cell_replaced_once(self):
+        self.assertEqual(self.one([A, B], [("aaaa", [("第二項", "rowspan=2"), "皇太子", "皇嗣"]), B]),
+                         ([("replace", "aaaa")], "第三条の表の「第一項」を「第二項」に改める。"))
+
+    def test_group_added_is_one_sentence(self):
+        self.assertEqual(self.one([("dddd", ["第三項", "い", "う"])], [("dddd", ["第三項", "い", "う"]), A, B])[1],
+                         "第三条の表の「第一項」に「皇太子」（皇嗣）「皇孫」（皇嗣の子）を加える。")
+
+    def test_only_the_extent_of_merging_changed(self):
+        """字の並びが同じでも、欄の掛かる行が変われば、変わったとする。"""
+        old = [("aaaa", [("あ", "rowspan=2"), "い"]), ("bbbb", ["う"])]
+        new = [("aaaa", ["あ", ("い", "rowspan=2")]), ("bbbb", ["う"])]
+        self.assertEqual(self.one(old, new)[0], [("replace", "bbbb")])
+
+
 @pk.needs_validator
 class Changes(unittest.TestCase):
     def test_add_rows_makes_one_sentence(self):

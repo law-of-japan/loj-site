@@ -9,9 +9,9 @@ loj-view の試作 changes.py から移したもの。版とその基礎の版�
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from .document import Document, Node, article_name
+from .document import Document, Node, article_name, same_row
 
 SMALL = 3          # これ以下の変更なら一言を機械で作る
 
@@ -21,7 +21,19 @@ class Row:
     article: str | None                # 条の見出し。条の外ではNone
     table: str
     key: str
-    cells: list[str] = field(default_factory=list)
+    node: Node
+
+    @property
+    def cells(self) -> list[str]:
+        """列ごとの字。上や左の欄が続く列には、続く元のセルの字を入れる（`Node.row_cells`）。"""
+        return [c.text for c in self.node.row_cells()]
+
+    @property
+    def lead(self) -> int:
+        """行の初めの、二つ以上の行にまたがる欄の数。この行だけの名前にならないので、文では行の名前にしない。"""
+        cells = self.node.row_cells()
+        n = next((i for i, c in enumerate(cells) if not c.shared), len(cells))
+        return min(n, len(cells) - 1)
 
 
 @dataclass
@@ -50,7 +62,7 @@ def collect(doc: Document | None):
             order.append(("p", article, node.number))
         elif node.kind == "table":
             for r in node.children:
-                rows[(article, node.number, r.number)] = Row(article, node.number, r.number, [c.text for c in r.children])
+                rows[(article, node.number, r.number)] = Row(article, node.number, r.number, r)
                 order.append(("r", article, node.number, r.number))
             return
         for c in node.children:
@@ -107,16 +119,17 @@ def changes(old: Document | None, new: Document | None, head: str = "", note: st
             prev = norder[pos - 1] if pos and norder[pos - 1][0] == "r" else None
             nxt = norder[pos + 1] if pos + 1 < len(norder) and norder[pos + 1][0] == "r" else None
             out.append({"op": "add", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
-                        "after": r.cells,
+                        "after": r.cells, "lead": r.lead,
                         "previous": nr_[prev[1:]].cells[0] if prev else None,
                         "next": nr_[nxt[1:]].cells[0] if nxt else None})
-        elif or_[k].cells != r.cells:
+        elif not same_row(or_[k].node, r.node):
+            before, after, lead = or_[k].cells, r.cells, min(or_[k].lead, r.lead)
             out.append({"op": "replace", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
-                        "before": or_[k].cells, "after": r.cells})
+                        "before": before, "after": after, "lead": lead if before[:lead] == after[:lead] else 0})
     for k, r in or_.items():
         if k not in nr_:
             out.append({"op": "delete", "unit": "row", "article": r.article, "table": r.table, "key": r.key,
-                        "before": r.cells})
+                        "before": r.cells, "lead": r.lead})
     # 条を本文での順に並べる。新しい版にない条は、古い版でその前にあった条の後に置く。
     # 一つの条の中では、項、表の行の順のまま。
     pos: dict = {}
@@ -143,15 +156,21 @@ def changes(old: Document | None, new: Document | None, head: str = "", note: st
     return out
 
 
+def row_place(c: dict) -> str:
+    """変わった行のある所。二つ以上の行にまたがる欄の中の行なら、その欄の字を添える（例: 第三条の表の「第一項」）。"""
+    shared = (c.get("after") or c["before"])[:c["lead"]]
+    return f"{where(c)}の表" + ("の" + "".join(f"「{t}」" for t in shared) if shared else "")
+
+
 def phrase(c: dict) -> str:
-    """一つの変更を文にする。表の行は一つ目の欄を名前、二つ目の欄を括弧書きにする。"""
+    """一つの変更を文にする。表の行は、またがる欄（`lead`）を除いた一つ目の欄を名前、二つ目の欄を括弧書きにする。"""
     if c["unit"] == "row":
-        place = f"{where(c)}の表"
+        place = row_place(c)
         if c["op"] == "add":
-            return f"{place}に「{c['after'][0]}」（{c['after'][1]}）を加える" if len(c["after"]) > 1 else f"{place}に「{c['after'][0]}」を加える"
+            return f"{place}に{name_with_date(c['after'][c['lead']:])}を加える"
         if c["op"] == "delete":
-            return f"{place}から「{c['before'][0]}」（{c['before'][1]}）を削る" if len(c["before"]) > 1 else f"{place}から「{c['before'][0]}」を削る"
-        b, a = c["before"], c["after"]
+            return f"{place}から{name_with_date(c['before'][c['lead']:])}を削る"
+        b, a = c["before"][c["lead"]:], c["after"][c["lead"]:]
         changed = [i for i in range(max(len(a), len(b))) if (b[i:i + 1] or [""])[0] != (a[i:i + 1] or [""])[0]]
         if changed == [1]:
             return f"{place}の「{a[0]}」を「{b[1]}」から「{a[1]}」に改める"
@@ -180,13 +199,13 @@ def headline(cs: list[dict]) -> str | None:
         if c["unit"] == "row" and c["op"] in ("add", "delete"):
             group = [c]
             while (i + len(group) < len(cs) and cs[i + len(group)]["unit"] == "row"
-                   and cs[i + len(group)]["op"] == c["op"] and where(cs[i + len(group)]) == where(c)):
+                   and cs[i + len(group)]["op"] == c["op"] and row_place(cs[i + len(group)]) == row_place(c)):
                 group.append(cs[i + len(group)])
             if len(group) > 1:
                 side = "after" if c["op"] == "add" else "before"
-                names = "".join(name_with_date(g[side]) for g in group)
+                names = "".join(name_with_date(g[side][g["lead"]:]) for g in group)
                 verb = f"に{names}を加える" if c["op"] == "add" else f"から{names}を削る"
-                parts.append(f"{where(c)}の表{verb}")
+                parts.append(f"{row_place(c)}{verb}")
                 i += len(group)
                 continue
         parts.append(phrase(c))

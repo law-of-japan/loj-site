@@ -25,9 +25,9 @@
   {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
 </div>
 {% elif n.kind == "table" %}
-<div class="table-wrap"><table class="law-table" id="{{ n.id }}">
+<div class="table-wrap"><table class="law-table{{ ' has-spans' if n.has_spans }}" id="{{ n.id }}">
   {% for r in n.children %}
-  <tr id="{{ r.id }}">{% for c in r.children %}<td>{{ c.text }}</td>{% endfor %}</tr>
+  <tr id="{{ r.id }}">{% for c in r.children %}<td{% if c.rowspan > 1 %} rowspan="{{ c.rowspan }}"{% endif %}{% if c.colspan > 1 %} colspan="{{ c.colspan }}"{% endif %}>{{ c.text }}</td>{% endfor %}</tr>
   {% endfor %}
 </table></div>
 {% elif n.kind == "line" %}
@@ -87,7 +87,8 @@
 {% endif %}
 {% endmacro %}
 
-{% macro marked(parts) %}{% for text, changed in parts %}{% if changed %}<mark class="chg">{{ text }}</mark>{% else %}{{ text }}{% endif %}{% endfor %}{% endmacro %}
+{# `parts`は(文字列, 変わったか)か、続く欄に補った字の(文字列, 変わったか, True)の列（model.mark_carried） #}
+{% macro marked(parts) %}{% for p in parts %}{% if p[2] %}<span class="carried">{% endif %}{% if p[1] %}<mark class="chg">{{ p[0] }}</mark>{% else %}{{ p[0] }}{% endif %}{% if p[2] %}</span>{% endif %}{% endfor %}{% endmacro %}
 
 {% macro headline(rev) %}
 {% if rev.headline %}

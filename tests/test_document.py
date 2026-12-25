@@ -272,13 +272,44 @@ class FromAstTest(unittest.TestCase):
             "号の細分": (item.format("<!-- loj:subitem level=1 number=1 -->\nイ　細目\n<!-- loj:end-subitem -->\n"), "Subitem"),
             "列記": ("<!-- loj:list number=1 -->\n列記の文\n<!-- loj:end-list -->\n", "List"),
             "号の後の本文": (item.format("") + "後に続く文。\n", "号・表の後に続く本文"),
-            "セルの結合": (TABLE.format(row="", cell=" colspan=2"), "colspan"),
             "見出しの行": (TABLE.format(row=" role=header", cell="").replace(
                 "<!-- loj:end-table -->", TABLE.format(row="", cell="").replace("ab12", "cd34").split("\n", 1)[1].rstrip("\n")), "role"),
         }
         for name, (inner, word) in cases.items():
             with self.subTest(name), self.assertRaisesRegex(d.Unsupported, word):
                 pk.main(nested(inner))
+
+    def test_merged_cells(self):
+        """結合したセルは、占める行・列のすべてで、その字として読む。"""
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "次の表による。\n" + pk.table([
+            ("aaaa", [("第一項", "rowspan=2"), "あ", "い"]),
+            ("bbbb", ["う", "え"]),
+            ("cccc", [("第二項", "colspan=2"), "お"])])))
+        table = next(n for n in doc.walk() if n.kind == "table")
+        self.assertTrue(table.has_spans)
+        self.assertEqual([(c.text, c.rowspan, c.colspan) for r in table.children for c in r.children],
+                         [("第一項", 2, 1), ("あ", 1, 1), ("い", 1, 1), ("う", 1, 1), ("え", 1, 1),
+                          ("第二項", 1, 2), ("お", 1, 1)])
+        self.assertEqual([r.plain() for r in table.children],
+                         ["第一項 ｜ あ ｜ い", "第一項 ｜ う ｜ え", "第二項 ｜ 第二項 ｜ お"])
+        self.assertEqual([[c.carried for c in r.row_cells()] for r in table.children],
+                         [[False] * 3, [True, False, False], [False, True, False]])
+
+    def test_merged_cells_in_the_middle(self):
+        """上の行から続くセルが、行の途中や、行と列の両方に掛かるとき。"""
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "次の表による。\n" + pk.table([
+            ("aaaa", ["あ", ("い", "rowspan=3"), "う"]),
+            ("bbbb", ["え", "お"]),
+            ("cccc", ["か", "き"]),
+            ("dddd", [("く", "colspan=2 rowspan=2"), "け"]),
+            ("eeee", ["こ"])])))
+        table = next(n for n in doc.walk() if n.kind == "table")
+        self.assertEqual([[c.text for c in r.row_cells()] for r in table.children],
+                         [["あ", "い", "う"], ["え", "い", "お"], ["か", "い", "き"], ["く", "く", "け"], ["く", "く", "こ"]])
+
+    def test_table_without_spans(self):
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "次の表による。\n" + pk.table([("aaaa", ["あ", "い"])])))
+        self.assertFalse(next(n for n in doc.walk() if n.kind == "table").has_spans)
 
     def test_not_conforming(self):
         with self.assertRaises(validator.NotConforming):

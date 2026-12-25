@@ -157,7 +157,7 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
             same = None
             if cur:
                 cu = cur.unit(unit.id)
-                same = "absent" if cu is None else "same" if cu.node.plain() == unit.node.plain() else "different"
+                same = "absent" if cu is None else "same" if cu.node.content_key() == unit.node.content_key() else "different"
             # 条の変遷は施行日の順に並べるので、施行日の確定しない版の条には出さない
             hist = [] if rev.undated else model.unit_history(law, unit.id)
             site.page("unit.html", base + ["v", rev.id, "text", unit.id], False, **ctx, pending=pending, rev=rev, unit=unit,
