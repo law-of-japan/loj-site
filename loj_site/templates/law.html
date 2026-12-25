@@ -105,7 +105,7 @@
     <div><dt>引用・確認</dt><dd>{% if cur %}<a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a><br>{% endif %}<a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></dd></div>
     {% endif %}
     {% if law.egov_urls %}
-    <div><dt>ほかのサイト</dt><dd>{% for url in law.egov_urls %}<a class="ext" href="{{ url }}" rel="noopener">e-Gov法令検索の同じ法令</a>{% endfor %}（LoJの本文の出典ではない）</dd></div>
+    <div><dt>ほかのサイト</dt><dd>{% for url in law.egov_urls %}<a class="ext" href="{{ url }}" rel="noopener">e-Gov法令検索の同じ法令</a>{% if not loop.last %}、{% endif %}{% endfor %}（LoJの本文の出典ではない）</dd></div>
     {% endif %}
   </dl>
 </section>

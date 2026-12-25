@@ -434,7 +434,7 @@ def compare_units(old: Rev, new: Rev) -> list[dict]:
     out = []
     for uid in order:
         a, b = ou.get(uid), nu.get(uid)
-        if a and b and a.node.plain() == b.node.plain():
+        if a and b and a.node.content_key() == b.node.content_key():
             continue
         ab = blocks(a.node) if a else []
         bb = blocks(b.node) if b else []
@@ -454,13 +454,18 @@ def compare_units(old: Rev, new: Rev) -> list[dict]:
                 rows.append({"state": "deleted", "kind": x[1], "old": mark_carried([(x[2], True)], x[3]), "new": None})
             for y in bb[j1:j2]:
                 rows.append({"state": "added", "kind": y[1], "old": None, "new": mark_carried([(y[2], True)], y[3])})
+        if a and b and all(r["state"] == "same" for r in rows):
+            rows.append({"state": "spans"})             # 字は同じで、表のセルの結合だけが違う
         out.append({"id": uid, "label": (b or a).label, "state": "added" if not a else "deleted" if not b else "changed",
                     "rows": fold_same_rows(rows)})
     return out
 
 
 def fold_same_rows(rows: list[dict]) -> list[dict]:
-    """変わらない表の行が続くところを「変更のない行 N」にまとめる。"""
+    """変わらない表の行が続くところを「変更のない行 N」にまとめる。
+
+    変わらない表の行は必ずここで畳むので、続く欄に補った字の印（`mark_carried`）を付けていない。
+    """
     out, run = [], 0
     for r in rows:
         if r["state"] == "same" and r["kind"] == "title":
@@ -490,7 +495,7 @@ def unit_history(law: Law, uid: str) -> list[dict]:
             gaps.append(rev)
             continue
         u = rev.unit(uid)
-        text = u.node.plain() if u else None
+        text = u.node.content_key() if u else None
         if gaps:
             if text is not None or last is not None:
                 out += [{"rev": g, "state": "unknown", "present": False} for g in gaps]

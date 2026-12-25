@@ -87,6 +87,10 @@ class Node:
                 parts.append(p)
         return "\n".join(parts)
 
+    def content_key(self) -> tuple:
+        """条の中身が同じかを比べる値。平文に、セルごとの結合を添える（平文だけでは、結合の違いが分からない）。"""
+        return self.plain(), tuple((n.rowspan, n.colspan) for n in self.walk() if n.kind == "cell")
+
 
 @dataclass
 class RowCell:

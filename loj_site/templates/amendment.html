@@ -51,6 +51,8 @@
       {% for r in c.rows %}
         {% if r.state == "folded" %}
         <tr class="folded"><td colspan="2">（変更のない表の行 {{ r.count }}）</td></tr>
+        {% elif r.state == "spans" %}
+        <tr class="folded"><td colspan="2">（字は同じで、表の欄の結合だけが違う）</td></tr>
         {% else %}
         <tr class="{{ r.state }} {{ r.kind }}">
           <td class="old">{% if r.old %}{{ m.marked(r.old) }}{% else %}<span class="none">（なし）</span>{% endif %}</td>

@@ -1265,6 +1265,31 @@ coverage:
         self.assertNotIn("皇太子", html)
         self.assertEqual(html.count("（変更のない表の行 1）"), 2)
 
+    def test_only_merging_differs(self):
+        """字が同じで結合だけが違う版を、同じ条文としない（帯・変遷・新旧対照）。"""
+        path = os.path.join(self.root, self.RID, "versions", "a1mend00", "main.md")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        old, new = pk.table(self.ROWS["a1mend00"]), pk.table([
+            ("aaaa", ["第一項", "皇太子", "皇嗣"]), ("bbbb", ["第一項", "皇孫", "皇嗣の子"]), self.ROWS["7m3x9k2t"][2]])
+        self.assertIn(old, text)
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text.replace(old, new))
+            self.build()
+            unit = self.read("v", "7m3x9k2t", "text", "main", "article", "3")
+            self.assertNotIn("今の条文と同じです", unit)
+            self.assertIn("今の条文と同じです", self.read("v", "7m3x9k2t", "text", "main", "article", "1"))
+            self.assertIn("1900年（明治33年）1月1日", unit[unit.index("この条の変遷"):])
+            html = self.read("amendments", "18980621-law-9")
+            self.assertIn("（変更のない表の行 3）", html)
+            self.assertIn("（字は同じで、表の欄の結合だけが違う）", html)
+            self.assertNotIn("変わった箇所", html)
+        finally:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            self.build()
+
     def test_egov_link(self):
         """法令IDは、登録台帳の確かめた外部識別子からだけ読む。"""
         path = os.path.join(self.root, "loj-registry", "records", f"{self.RID}.yaml")
