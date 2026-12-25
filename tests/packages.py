@@ -19,6 +19,18 @@ PARA = "<!-- loj:paragraph number={} -->\n{}\n<!-- loj:end-paragraph -->\n"
 MAIN = "## 第一条\n" + PARA.format(1, "本文。")
 
 
+def table(rows: list[tuple[str, list]]) -> str:
+    """表のMarkdown。`rows`は(行の`key`, セルの列)で、結合したセルは(字, 属性)とする（例: ("第一項", "rowspan=2")）。"""
+    out = ["<!-- loj:table number=1 -->"]
+    for key, cells in rows:
+        out.append(f"<!-- loj:row key={key} -->")
+        for cell in cells:
+            text, attrs = cell if isinstance(cell, tuple) else (cell, "")
+            out += [f"<!-- loj:cell{' ' + attrs if attrs else ''} -->", text, "<!-- loj:end-cell -->"]
+        out.append("<!-- loj:end-row -->")
+    return "\n".join(out + ["<!-- loj:end-table -->"])
+
+
 @functools.lru_cache(maxsize=None)
 def missing() -> str | None:
     """検査器を使えない理由。使えるならNone。"""

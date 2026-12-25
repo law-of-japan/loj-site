@@ -9,14 +9,16 @@ import re
 import subprocess
 import unicodedata
 from dataclasses import dataclass, field
+from urllib.parse import quote
 
 import yaml
 
 from . import changes as ch
 from . import dates
 from . import history as hi
-from .document import Document, Node, read_version, unit_label
+from .document import CELL_SEP, Document, Node, read_version, same_row, unit_label
 
+EGOV_LAW = "https://laws.e-gov.go.jp/law/"      # 後に法令IDを付けると、今の条文のページになる
 FIXED = re.compile(r"(\S+)\s+SHA-256\s+([0-9a-f]{64})")
 
 
@@ -170,6 +172,16 @@ class Law:
     def number(self) -> str:
         """法令番号。登録台帳の`label`（今の字体）の末尾の括弧書き。ないときは履歴の`record.label`。"""
         return number_of(self.record.get("label") or "") or self.history.get("record", {}).get("label", "")
+
+    @property
+    def egov_urls(self) -> list[str]:
+        """e-Gov法令検索の、同じ法令のページ（docs/policy.md「e-Gov法令検索へのリンク」）。
+
+        法令IDは登録台帳の外部識別子（仕様REG-05）のうち、確かめたものだけから読む。法令番号からは作らない。
+        """
+        return [EGOV_LAW + quote(x["value"], safe="") for x in self.record.get("externalIds") or []
+                if x.get("issuer") == "egov" and x.get("kind") == "law"
+                and (x.get("verification") or {}).get("state") == "confirmed"]
 
     def rev(self, rev_id: str) -> Rev | None:
         return next((r for r in self.revs if r.id == rev_id), None)
@@ -346,15 +358,15 @@ def amending_label(relation: dict | None, registry: dict[str, dict]) -> str:
 
 # ---------------------------------------------------------------- 新旧対照
 
-def blocks(node: Node) -> list[tuple[str, str, str]]:
-    """比べる単位の列: (ノードID, 種類, 文)。表の行はセルを「｜」でつなぐ。"""
+def blocks(node: Node) -> list[tuple[str, str, str, Node]]:
+    """比べる単位の列: (ノードID, 種類, 文, ノード)。表の行は、列ごとの字（`Node.row_cells`）を「｜」でつなぐ。"""
     out = []
     if node.kind == "article":
-        out.append((node.id, "title", node.title))
+        out.append((node.id, "title", node.title, node))
     if node.kind in ("paragraph", "item") and node.text:
-        out.append((node.id, node.kind, node.text))
+        out.append((node.id, node.kind, node.text, node))
     if node.kind == "row":
-        out.append((node.id, "row", " ｜ ".join(c.text for c in node.children)))
+        out.append((node.id, "row", node.plain(), node))
         return out
     for c in node.children:
         out.extend(blocks(c))
@@ -377,6 +389,40 @@ def char_diff(a: str, b: str) -> tuple[list[tuple[str, bool]], list[tuple[str, b
     return old, new
 
 
+def mark_carried(parts: list[tuple[str, bool]], row: Node) -> list[tuple]:
+    """表の行の`parts`のうち、上や左の欄が続く列に補った字を、括弧で囲んだ(文字列, 変わったか, True)に分ける。
+
+    その行の本文にない字なので、見た目でも本文と区別する（docs/policy.md「版の突き合わせ」）。
+    """
+    if row.kind != "row" or not any(c.carried for c in row.row_cells()):
+        return parts
+    out: list[tuple] = []
+    rest = list(parts)
+
+    def put(text: str, *marks: bool):
+        if out and out[-1][1:] == marks:            # 印の同じ続きはつなぐ
+            text = out.pop()[0] + text
+        out.append((text, *marks))
+
+    def take(n: int, carried: bool):
+        while n:
+            text, changed = rest.pop(0)
+            if len(text) > n:
+                rest.insert(0, (text[n:], changed))
+                text = text[:n]
+            put(text, changed, *([True] if carried else []))
+            n -= len(text)
+
+    for i, c in enumerate(row.row_cells()):
+        take(len(CELL_SEP) if i else 0, False)
+        if c.carried:
+            put("（", False, True)
+        take(len(c.text), c.carried)
+        if c.carried:
+            put("）", False, True)
+    return out
+
+
 def compare_units(old: Rev, new: Rev) -> list[dict]:
     """変わった条（または条の外の項）ごとに、新旧の対照の行を作る。
 
@@ -397,16 +443,17 @@ def compare_units(old: Rev, new: Rev) -> list[dict]:
         for tag, i1, i2, j1, j2 in sm.get_opcodes():
             if tag == "equal":
                 for x, y in zip(ab[i1:i2], bb[j1:j2]):
-                    if x[2] == y[2]:
+                    if same_row(x[3], y[3]) if y[1] == "row" else x[2] == y[2]:
                         rows.append({"state": "same", "kind": y[1], "old": [(x[2], False)], "new": [(y[2], False)]})
                     else:
                         o, n = char_diff(x[2], y[2])
-                        rows.append({"state": "changed", "kind": y[1], "old": o, "new": n})
+                        rows.append({"state": "changed", "kind": y[1], "old": mark_carried(o, x[3]),
+                                     "new": mark_carried(n, y[3])})
                 continue
             for x in ab[i1:i2]:
-                rows.append({"state": "deleted", "kind": x[1], "old": [(x[2], True)], "new": None})
+                rows.append({"state": "deleted", "kind": x[1], "old": mark_carried([(x[2], True)], x[3]), "new": None})
             for y in bb[j1:j2]:
-                rows.append({"state": "added", "kind": y[1], "old": None, "new": [(y[2], True)]})
+                rows.append({"state": "added", "kind": y[1], "old": None, "new": mark_carried([(y[2], True)], y[3])})
         out.append({"id": uid, "label": (b or a).label, "state": "added" if not a else "deleted" if not b else "changed",
                     "rows": fold_same_rows(rows)})
     return out

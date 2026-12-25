@@ -20,8 +20,9 @@ from . import validator
 DIVISION_RANKS = {"Part": 1, "Chapter": 2, "Section": 3, "Subsection": 4, "Division": 5}
 FRONT = ("EnactStatement", "Toc", "Preamble")      # 本則の前に置く、行のまま出す部分
 BLOCKS = {"Paragraph": "paragraph", "Item": "item", "Table": "table", "Row": "row", "Cell": "cell"}
-# 意味ASTのノードの項目のうち、サイトが読むもの。ほかの項目（`caption`・`role`・`rowspan`等）は表示に対応していない
-FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "key"}
+# 意味ASTのノードの項目のうち、サイトが読むもの。ほかの項目（`caption`・`role`等）は表示に対応していない
+FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "key", "rowspan", "colspan"}
+CELL_SEP = " ｜ "            # 表の行を一つの文字列にするときの、列の区切り
 DELETED = "削除"            # 削除条の本文。仕様（HEAD-04）がこの字に限り、意味ASTは`status`だけで示す
 APPENDIX_HEADING = re.compile(r"^(#{1,6}) (.+)$")   # 附属資料の中の見出し（本文のMarkdownとして残る。HEAD-03）
 
@@ -44,10 +45,29 @@ class Node:
     path: tuple["Node", ...] = ()     # 条・条の外の項が属する分類の見出し（外側から）
     trail: tuple["Node", ...] = ()    # 見出しの所から今いる分類となる見出し（外側から。分類の見出しは自分を含み、
                                       # 分類でない見出しは空）。全文で、今読んでいる分類を示す帯に使う
+    rowspan: int = 1                  # セルが占める行・列の数（TABLE-03）
+    colspan: int = 1
+    columns: list["Node"] = field(default_factory=list, repr=False, compare=False)
+                                      # 行の列ごとに、その位置を占めるセル。上の行から続くセルも入る（`_place`）
 
     @property
     def is_division(self) -> bool:
         return self.kind == "heading" and self.rank > 0
+
+    @property
+    def has_spans(self) -> bool:
+        """結合したセルのある表か。"""
+        return any(c.rowspan > 1 or c.colspan > 1 for r in self.children for c in r.children)
+
+    def row_cells(self) -> list["RowCell"]:
+        """行の列ごとの字。上や左の欄が続く列には、続く元のセルの字を入れる。版の間で行を比べるのに使う。"""
+        out: list[RowCell] = []
+        previous = None
+        for c in self.columns or self.children:
+            above = not any(c is own for own in self.children)
+            out.append(RowCell(c.text, c.id, above, above or c is previous, c.rowspan > 1))
+            previous = c
+        return out
 
     def walk(self):
         yield self
@@ -55,7 +75,9 @@ class Node:
             yield from c.walk()
 
     def plain(self) -> str:
-        """比べるための平文。子の文を順につなぐ。"""
+        """比べるための平文。子の文を順につなぐ。表の行は、結合したセルの字を、それが占める行・列のすべてに入れる。"""
+        if self.kind == "row":
+            return CELL_SEP.join(c.text for c in self.row_cells())
         parts = [self.title] if self.kind in ("article", "heading") and self.title else []
         if self.text:
             parts.append(self.text)
@@ -63,8 +85,45 @@ class Node:
             p = c.plain()
             if p:
                 parts.append(p)
-        sep = " ｜ " if self.kind == "row" else "\n"
-        return sep.join(parts)
+        return "\n".join(parts)
+
+
+@dataclass
+class RowCell:
+    """表の行の、一つの列の字。"""
+
+    text: str
+    cell: str                         # 字の元のセルのノードID
+    above: bool = False               # 上の行のセルが続く列か
+    carried: bool = False             # 上の行か左の列のセルが続く列か（この位置に、本文としての字はない）
+    shared: bool = False              # 二つ以上の行にまたがるセルの列か
+
+
+def same_row(a: Node, b: Node) -> bool:
+    """二つの版の行が同じか。列ごとの字で比べるので、セルの結合の書き方だけの違いは数えない。
+
+    どちらの版でも同じ上の行のセルが続く列は、字が違っても、その上の行の変更なので、この行の変更としない。
+    """
+    x, y = a.row_cells(), b.row_cells()
+    return len(x) == len(y) and all(
+        p.text == q.text or (p.above and q.above and p.cell == q.cell) for p, q in zip(x, y))
+
+
+def _place(table: Node):
+    """表のセルを格子の位置に置き（TABLE-04）、行の`columns`を埋める。表が矩形であることは検査器が確かめている。"""
+    below: dict[int, tuple[Node, int]] = {}       # 列 → 上の行から続くセルと、残りの行数
+    for row in table.children:
+        taken = {i: cell for i, (cell, _) in below.items()}
+        below = {i: (cell, left - 1) for i, (cell, left) in below.items() if left > 1}
+        col = 0
+        for cell in row.children:
+            while col in taken:
+                col += 1
+            for i in range(col, col + cell.colspan):
+                taken[i] = cell
+                if cell.rowspan > 1:
+                    below[i] = (cell, cell.rowspan - 1)
+        row.columns = [taken[i] for i in sorted(taken)]
 
 
 @dataclass
@@ -172,7 +231,8 @@ class _Reader:
         if n["kind"] not in BLOCKS:
             raise Unsupported(f"表示に対応していない構造（{n['kind']}）がある: {n['id']}")
         _check(n)
-        node = Node(BLOCKS[n["kind"]], self.id(n), number=n.get("key") or n["number"])
+        node = Node(BLOCKS[n["kind"]], self.id(n), number=n.get("key") or n["number"],
+                    rowspan=n.get("rowspan", 1), colspan=n.get("colspan", 1))
         for c in n["content"]:
             if "kind" in c:
                 node.children.append(self.block(c))
@@ -182,6 +242,8 @@ class _Reader:
                 # 文と子の順を保てない（`Node.text`は子より前に出る）
                 raise Unsupported(f"表示に対応していない構造（号・表の後に続く本文）がある: {n['id']}")
             node.text += text
+        if node.kind == "table":
+            _place(node)
         return node
 
     def appendix(self, n: dict):
