@@ -55,6 +55,11 @@ class Node:
         return self.kind == "heading" and self.rank > 0
 
     @property
+    def is_deleted(self) -> bool:
+        """削除条（「第十二条　削除」、「第十二条及び第十三条　削除」）か。"""
+        return self.kind == "article" and any(c.kind == "line" for c in self.children)
+
+    @property
     def has_spans(self) -> bool:
         """結合したセルのある表か。"""
         return any(c.rowspan > 1 or c.colspan > 1 for r in self.children for c in r.children)
@@ -241,7 +246,8 @@ class _Reader:
             if "kind" in c:
                 node.children.append(self.block(c))
                 continue
-            text = "".join(_lines(c["text"]))
+            # 項・号・セルの中の改行は、原典で行を分けた本文の改行（loj-spec MD-04）なので、つながずに残す
+            text = "\n".join(_lines(c["text"]))
             if text and node.children:
                 # 文と子の順を保てない（`Node.text`は子より前に出る）
                 raise Unsupported(f"表示に対応していない構造（号・表の後に続く本文）がある: {n['id']}")

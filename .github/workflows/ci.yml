@@ -45,6 +45,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Imperial House Law (qzsqt2agfh)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/qzsqt2agfh
+          path: qzsqt2agfh
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:
@@ -73,5 +82,7 @@ jobs:
           LOJ_REQUIRE_BROWSER: '1'
           LOJ_REQUIRE_VALIDATOR: '1'
         run: python -m unittest discover -s tests -v
+      # an article range (article/12:13) makes a path that Windows cannot create
       - name: Build
+        if: runner.os == 'Linux'
         run: python -m loj_site.build --root . --out dist

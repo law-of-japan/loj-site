@@ -1314,6 +1314,64 @@ coverage:
             self.build()
 
 
+IMPERIAL = "qzsqt2agfh"
+HAVE_IMPERIAL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (IMPERIAL, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipIf(os.name == "nt", "Windowsでは範囲の削除条のページを作れない")
+@unittest.skipUnless(HAVE_IMPERIAL, "皇室典範・登録台帳のcheckoutがない")
+class ImperialHouseLawSite(unittest.TestCase):
+    """皇室典範の正本で、適用の条件がある版、範囲の削除条、結合したセルのある表を確かめる。"""
+
+    LAST = "m6c3atnf"  # 令和8年法律第66号による改正後
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [IMPERIAL])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 26))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", IMPERIAL, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_revisions(self):
+        ids = [r.id for r in self.laws[0].revs]
+        self.assertEqual(ids[:4], ["gcczzq4m", "se0vma4c", "gwr9arfj", self.LAST])
+        self.assertEqual(self.laws[0].unlisted, [])
+
+    def test_conditions(self):
+        """適用の条件がある版には知らせを出し、原文を版ページと改正ページに出す（docs/policy.md「適用の条件がある版」）。"""
+        text = "この法律の施行の際における内親王又は女王（以下「施行時内親王等」という。）が"
+        page = self.read("v", self.LAST)
+        self.assertIn('<a href="#conditions">適用の条件の原文を見る</a>', page)
+        self.assertIn('id="conditions"', page)
+        self.assertIn(f'<blockquote class="condition">{text}', page)
+        self.assertIn(text, self.read("amendments", "65rk8fk2p8"))
+        self.assertIn(f'<a href="/base/laws/{IMPERIAL}/v/{self.LAST}/#conditions">',
+                      self.read("v", self.LAST, "text", "main", "article", "10"))
+        self.assertEqual(self.read().count('<span class="chip">適用の条件がある</span>'), 1)
+        self.assertNotIn("適用の条件", self.read("v", "gwr9arfj"))
+
+    def test_deleted_range(self):
+        page = self.read("v", self.LAST, "text", "main", "article", "12:13")
+        self.assertIn("第十二条及び第十三条", page)
+        self.assertIn("<p>削除</p>", page)
+        self.assertIn("で削除された", page)
+        html = self.read("amendments", "65rk8fk2p8")
+        cmp = html[html.index("<h3>第十二条及び第十三条"):]
+        cmp = cmp[:cmp.index("</div>")]
+        self.assertNotIn("新設", cmp)
+        self.assertIn('<mark class="chg">削除</mark>', cmp)
+
+    def test_table_spans(self):
+        page = self.read("v", self.LAST, "text", "main", "article", "38")
+        self.assertRegex(page, r'<td rowspan="2">\s*(<[^>]+>)?第一項')
+        self.assertIn("<td>六　内親王及び女王\n七　養子皇族男子</td>", page)
+
+
 @pk.needs_validator
 class StopBuild(unittest.TestCase):
     """検査に合格しない版・表示できない構造があれば、生成を止め、前に作った`--out`を残す（docs/policy.md）。"""

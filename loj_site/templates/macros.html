@@ -106,6 +106,13 @@
 {% endif %}
 {% endmacro %}
 
+{# 適用の条件がある版の知らせ。条件の原文は版ページの`#conditions`に出す（docs/policy.md「適用の条件がある版」） #}
+{% macro conditions_notice(rev, version_url) %}
+{% if rev.conditions %}
+<div class="notice" role="note"><strong class="notice-head">適用の条件がある版です</strong><a href="{{ version_url }}#conditions">適用の条件の原文を見る</a></div>
+{% endif %}
+{% endmacro %}
+
 {% macro sources(refs) %}
 <ul class="sources">
 {% for s in refs %}

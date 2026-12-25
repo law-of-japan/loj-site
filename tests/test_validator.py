@@ -19,7 +19,7 @@ from loj_site import validator as v
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("LOJ_ROOT", os.path.join(HERE, "..", ".."))
-LAWS = ("19480720-law-178", "18960427-law-89")
+LAWS = ("19480720-law-178", "18960427-law-89", "qzsqt2agfh")
 
 
 class PinsTest(unittest.TestCase):

@@ -30,11 +30,29 @@ class Select(unittest.TestCase):
             rev("x", "2000-01-01", "a", status="retracted"),
             {"id": "y", "status": "active", "basedOn": "a",
              "effective": {"state": "unknown", "raw": "政令で定める日"}},
-            rev("z", "2001-01-01", "a", applicability={"state": "conditions", "conditions": [{"text": "条件"}]}),
         ]}
         plan = h.select(hist)
         self.assertEqual([r["id"] for r in plan.listed], ["a"])
-        self.assertEqual([r["id"] for r, _ in plan.unlisted], ["x", "y", "z"])
+        self.assertEqual([r["id"] for r, _ in plan.unlisted], ["x", "y"])
+
+    def test_conditions(self):
+        """適用の条件がある版は、併存する版がなければ並べ、あれば除く（docs/policy.md「適用の条件がある版」）。"""
+        cond = {"state": "conditions", "conditions": [{"text": "条件"}]}
+        hist = {"revisions": [rev("a", "1990-01-01"), rev("z", "2001-01-01", "a", applicability=cond)]}
+        plan = h.select(hist)
+        self.assertEqual([r["id"] for r in plan.listed], ["a", "z"])
+        self.assertEqual(plan.unlisted, [])
+        self.assertEqual(h.current(plan, dt.date(2001, 1, 1))["id"], "z")
+        hist["revisions"].append(rev("w", "2001-01-01", "a"))
+        plan = h.select(hist)
+        self.assertEqual([r["id"] for r in plan.listed], ["a", "w"])
+        self.assertEqual([r["id"] for r, _ in plan.unlisted], ["z"])
+        self.assertEqual(plan.concurrent, {"w": ["z"]})
+        self.assertEqual(h.current(plan, dt.date(2001, 1, 1))["id"], "w")
+        hist["revisions"][-1]["applicability"] = cond       # どちらにも条件があれば、どちらも並べない
+        plan = h.select(hist)
+        self.assertEqual([r["id"] for r in plan.listed], ["a"])
+        self.assertEqual([r["id"] for r, _ in plan.unlisted], ["z", "w"])
 
     def test_undated_revisions(self):
         """施行日だけが確定しない、本文のある版を別に並べる（docs/policy.md「施行日の確定しない版」）。"""

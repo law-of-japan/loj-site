@@ -28,6 +28,8 @@
 <div class="band diff" role="note"><strong>まだ施行されていない版です。</strong>{{ jp(rev.date) }}に施行されます。</div>
 {% endif %}
 
+{{ m.conditions_notice(rev, "") }}
+
 {% if not rev.undated %}
 <nav class="pager" aria-label="前後の版">
   {# 本文のない版には版ページがないので、リンクにしない（docs/policy.md「本文のない版」） #}
@@ -57,6 +59,17 @@
   <h2 class="law-title">{{ rev.title }}</h2>
   {{ m.document(rev.docs, link=link_rev(rev)) }}
 </div>
+
+{% if rev.conditions %}
+<section class="block" id="conditions">
+  <h2>適用の条件</h2>
+  {% for c in rev.conditions %}
+  {% if rev.condition_scope(c) %}<p>対象: {{ rev.condition_scope(c) }}</p>{% endif %}
+  <blockquote class="condition">{{ c.text }}</blockquote>
+  {{ m.sources(law.source_refs(c.evidence)) }}
+  {% endfor %}
+</section>
+{% endif %}
 
 {# 改正ページは施行日の順の前の版と比べるので、施行日の確定しない版には作らない。リンクも出さない #}
 {% if rev.relation and not rev.undated %}
