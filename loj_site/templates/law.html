@@ -9,7 +9,7 @@
     <a class="tl-title" href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>
     {% if cur and r.id == cur.id %}<span class="chip">今の条文</span>{% endif %}
     {% if r.date > today.isoformat() %}<span class="chip">施行前</span>{% endif %}
-    {% if r.conditions %}<span class="chip">適用の条件がある</span>{% endif %}
+    {% if r.conditions %}<span class="chip">適用に特別の定め</span>{% endif %}
     {% if not r.has_text %}<span class="chip">本文を収録していない</span>{% endif %}
     <div>{{ m.headline(r) }}</div>
     {% else %}

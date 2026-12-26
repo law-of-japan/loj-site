@@ -1346,14 +1346,21 @@ class ImperialHouseLawSite(unittest.TestCase):
         """適用の条件がある版には知らせを出し、原文を版ページと改正ページに出す（docs/policy.md「適用の条件がある版」）。"""
         text = "この法律の施行の際における内親王又は女王（以下「施行時内親王等」という。）が"
         page = self.read("v", self.LAST)
-        self.assertIn('<a href="#conditions">適用の条件の原文を見る</a>', page)
+        self.assertIn('<a href="#conditions">定めの原文を見る</a>', page)
         self.assertIn('id="conditions"', page)
         self.assertIn(f'<blockquote class="condition">{text}', page)
         self.assertIn(text, self.read("amendments", "65rk8fk2p8"))
         self.assertIn(f'<a href="/base/laws/{IMPERIAL}/v/{self.LAST}/#conditions">',
                       self.read("v", self.LAST, "text", "main", "article", "10"))
-        self.assertEqual(self.read().count('<span class="chip">適用の条件がある</span>'), 1)
-        self.assertNotIn("適用の条件", self.read("v", "gwr9arfj"))
+        self.assertEqual(self.read().count('<span class="chip">適用に特別の定め</span>'), 1)
+        self.assertNotIn("特別の定め", self.read("v", "gwr9arfj"))
+
+    def test_conditions_do_not_cover_the_whole_revision(self):
+        """版の全体の適用に条件が付いているように読める文を出さない（docs/policy.md「適用の条件がある版」）。"""
+        for parts in ((), ("v", self.LAST), ("v", self.LAST, "text", "main", "article", "10"), ("amendments", "65rk8fk2p8")):
+            page = self.read(*parts)
+            self.assertIn("特別の定め", page)
+            self.assertNotIn("適用の条件", page)
 
     def test_deleted_range(self):
         page = self.read("v", self.LAST, "text", "main", "article", "12:13")
