@@ -1414,10 +1414,16 @@ class ConstitutionSite(unittest.TestCase):
         self.assertIn("制定（昭和二十一年十一月三日公布）", page)
 
     def test_preamble(self):
-        """前文は、第一章の前に、版の全文だけに出す。"""
+        """前文は、第一章の前に、版の全文だけに出す。目次の先頭の「前文」から、そこへ飛べる。"""
         page = self.read("v", self.REV)
         text = page[page.index('class="law-title"'):]
-        self.assertLess(text.index("日本國民は、正當に選擧された國會における代表"), text.index("第一章"))
+        self.assertLess(text.index('<p id="preamble">日本國民は、正當に選擧された國會における代表'), text.index("第一章"))
+        self.assertEqual(page.count('id="preamble"'), 1)
+        toc = self.read()
+        toc = toc[toc.index('class="unit-toc"'):]
+        self.assertRegex(toc, rf'^class="unit-toc">\s*<li><a href="/base/laws/{CONSTITUTION}/v/{self.REV}/#preamble">'
+                              '<span class="ulabel">前文</span><span class="upre">日本國民は、正當に')
+        self.assertEqual(toc.count(">前文</span>"), 1)
 
 
 @pk.needs_validator

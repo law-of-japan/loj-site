@@ -65,7 +65,7 @@
 <section class="block">
   <h2>目次</h2>
   {% for name, units in cur.unit_groups() %}
-  {% set toc = m.toc(outline(units), link_cur, preview) %}
+  {% set toc = m.toc(outline(units), link_cur, preview, cur.preamble if not name else None, u('laws', law.rid, 'v', cur.id) ~ '#preamble') %}
   {% if name %}
   <details class="fold"><summary>{{ name }}</summary>{{ toc }}</details>
   {% else %}
