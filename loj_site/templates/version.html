@@ -62,7 +62,7 @@
 
 {% if rev.conditions %}
 <section class="block" id="conditions">
-  <h2>適用の条件</h2>
+  <h2>適用の特別の定め</h2>
   {% for c in rev.conditions %}
   {% if rev.condition_scope(c) %}<p>対象: {{ rev.condition_scope(c) }}</p>{% endif %}
   <blockquote class="condition">{{ c.text }}</blockquote>

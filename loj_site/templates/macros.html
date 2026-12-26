@@ -106,10 +106,10 @@
 {% endif %}
 {% endmacro %}
 
-{# 適用の条件がある版の知らせ。条件の原文は版ページの`#conditions`に出す（docs/policy.md「適用の条件がある版」） #}
+{# 適用の条件がある版の知らせ。版の全体が条件付きと読める文にしない。条件の原文は版ページの`#conditions`に出す（docs/policy.md「適用の条件がある版」） #}
 {% macro conditions_notice(rev, version_url) %}
 {% if rev.conditions %}
-<div class="notice" role="note"><strong class="notice-head">適用の条件がある版です</strong><a href="{{ version_url }}#conditions">適用の条件の原文を見る</a></div>
+<div class="notice" role="note"><strong class="notice-head">場合によって、適用に特別の定めがあります</strong><a href="{{ version_url }}#conditions">定めの原文を見る</a></div>
 {% endif %}
 {% endmacro %}
 
