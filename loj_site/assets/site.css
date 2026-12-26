@@ -146,10 +146,6 @@ html { scroll-padding-top: calc(var(--top-h) + 0.5rem); }  /* a linked heading (
   background: var(--paper); border-bottom: 1px solid var(--rule);
 }
 a.brand:any-link { font-weight: 700; color: var(--ink); white-space: nowrap; text-decoration: none; }
-.beta {  /* DADS chip label, outlined */
-  font-size: var(--font-size-14); line-height: 1; padding: calc(4 / 16 * 1rem) calc(8 / 16 * 1rem);
-  border: 1px solid var(--border); border-radius: var(--border-radius-8); color: var(--muted); white-space: nowrap;
-}
 
 /* DADS button (ボタン): the 配色の切替. Only the type and the size used here are written:
    outline (a border and a ground, the text in the key color) and sm. As in loj-spec-site. */
