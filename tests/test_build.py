@@ -1379,6 +1379,47 @@ class ImperialHouseLawSite(unittest.TestCase):
         self.assertIn("<td>六　内親王及び女王\n七　養子皇族男子</td>", page)
 
 
+CONSTITUTION = "19461103-constitution"
+HAVE_CONSTITUTION = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CONSTITUTION, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_CONSTITUTION, "日本国憲法・登録台帳のcheckoutがない")
+class ConstitutionSite(unittest.TestCase):
+    """日本国憲法の正本で、前文、法令番号のない法令、改正のない法令を確かめる。"""
+
+    REV = "gcbptr34"  # 制定時
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [CONSTITUTION])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 27))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", CONSTITUTION, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_current_revision(self):
+        self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
+        page = self.read()
+        self.assertIn("今の条文", page)
+        self.assertNotIn("今の条文は載せていない", page)
+
+    def test_without_law_number(self):
+        """法令番号がないので、公布の日を添える。"""
+        page = self.read()
+        self.assertIn('<p class="sub">昭和二十一年十一月三日公布</p>', page)
+        self.assertIn("制定（昭和二十一年十一月三日公布）", page)
+
+    def test_preamble(self):
+        """前文は、第一章の前に、版の全文だけに出す。"""
+        page = self.read("v", self.REV)
+        text = page[page.index('class="law-title"'):]
+        self.assertLess(text.index("日本國民は、正當に選擧された國會における代表"), text.index("第一章"))
+
+
 @pk.needs_validator
 class StopBuild(unittest.TestCase):
     """検査に合格しない版・表示できない構造があれば、生成を止め、前に作った`--out`を残す（docs/policy.md）。"""

@@ -54,6 +54,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Constitution (19461103-constitution)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/19461103-constitution
+          path: 19461103-constitution
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:
