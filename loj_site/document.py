@@ -19,6 +19,7 @@ from . import validator
 # 分類（編・章・節・款・目）のrank（HEAD-02）
 DIVISION_RANKS = {"Part": 1, "Chapter": 2, "Section": 3, "Subsection": 4, "Division": 5}
 FRONT = ("EnactStatement", "Toc", "Preamble")      # 本則の前に置く、行のまま出す部分
+PREAMBLE = "preamble"      # 前文のノードID（scope以降）
 BLOCKS = {"Paragraph": "paragraph", "Item": "item", "Table": "table", "Row": "row", "Cell": "cell"}
 # 意味ASTのノードの項目のうち、サイトが読むもの。ほかの項目（`caption`・`role`等）は表示に対応していない
 FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "key", "rowspan", "colspan"}
@@ -156,6 +157,11 @@ class Document:
             return (self.label or "附則") + (f"（{self.note}）" if self.note else "")
         return self.title
 
+    @property
+    def preamble(self) -> Node | None:
+        """前文の最初の行。前文がなければ`None`。"""
+        return next((c for c in self.children if c.kind == "line" and c.id == PREAMBLE), None)
+
     def walk(self):
         for c in self.children:
             yield from c.walk()
@@ -282,10 +288,16 @@ def from_ast(ast: dict, titles: dict[str, str] | None = None) -> list[Document]:
         scope = n.get("id", "").removeprefix(prefix)
         if kind in FRONT:
             _check(n)
+            start = len(front)
             for c in n["content"]:
                 if "text" not in c:
                     raise Unsupported(f"表示に対応していない構造（{c['kind']}）がある: {n['id']}")
                 front += [Node("line", "", text=line) for line in _lines(c["text"])]
+            if kind == "Preamble":
+                # 目次から飛べるように、前文の最初の行にノードIDを付ける
+                first = next(iter(front[start:]), None)
+                if first:
+                    first.id = scope
             continue
         if kind not in ("MainProvision", "SupplementaryProvision", "AppendedMaterial"):
             raise Unsupported(f"表示に対応していない構造（{kind or '本文'}）がある: {root['id']}")

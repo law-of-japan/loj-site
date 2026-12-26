@@ -31,7 +31,7 @@
   {% endfor %}
 </table></div>
 {% elif n.kind == "line" %}
-<p>{{ n.text }}</p>
+<p{% if n.id %} id="{{ n.id }}"{% endif %}>{{ n.text }}</p>
 {% endif %}
 {% endmacro %}
 
@@ -45,9 +45,13 @@
 {% endmacro %}
 
 {# 分類（編・章・節等）で分けた目次。分類は畳み、中に条の一覧を置く。`entries`は`outline`の列。
-   `link`は単位のページ、`anchor`は分類の見出しのページ内の位置（なければ分類を畳む目次の`id`にする）。 #}
-{% macro toc(entries, link, preview=None) %}
+   `link`は単位のページ、`anchor`は分類の見出しのページ内の位置（なければ分類を畳む目次の`id`にする）。
+   `preamble`は前文の最初の行で、あれば先頭に「前文」を置き、`preamble_url`へリンクする（docs/policy.md「法令ページ」）。 #}
+{% macro toc(entries, link, preview=None, preamble=None, preamble_url="") %}
 <ol class="unit-toc">
+  {% if preamble %}
+  <li><a href="{{ preamble_url }}"><span class="ulabel">前文</span>{% if preview %}<span class="upre">{{ preview(preamble) }}</span>{% endif %}</a></li>
+  {% endif %}
   {% for e in entries %}
   {% if e.heading %}
   <li class="toc-division">

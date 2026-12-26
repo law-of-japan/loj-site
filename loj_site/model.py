@@ -115,6 +115,11 @@ class Rev:
     def title(self) -> str:
         return self.law.get("title", "")
 
+    @property
+    def preamble(self) -> Node | None:
+        """前文の最初の行（目次の「前文」の書き出しと、飛び先に使う）。前文がなければ`None`。"""
+        return next((d.preamble for d in self.docs if d.preamble), None)
+
     def units(self) -> list[Unit]:
         return [Unit(n, d) for d in self.docs for n in d.units()]
 
@@ -556,7 +561,7 @@ def _texts(node: Node) -> list[str]:
 
 def preview(node: Node, limit: int = 48) -> str:
     """目次に添える書き出し（本文の先頭）。"""
-    for t in _texts(node)[:1]:
+    for t in ([_one_line(node.text)] if node.kind == "line" else _texts(node)[:1]):
         return _cut(re.sub(r"^[０-９0-9]+　", "", t), limit)
     return ""
 
