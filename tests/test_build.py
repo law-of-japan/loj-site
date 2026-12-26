@@ -1386,7 +1386,7 @@ HAVE_CONSTITUTION = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CONSTITUT
 @pk.needs_validator
 @unittest.skipUnless(HAVE_CONSTITUTION, "日本国憲法・登録台帳のcheckoutがない")
 class ConstitutionSite(unittest.TestCase):
-    """日本国憲法の正本で、前文、法令番号のない法令、改正のない法令、全部改正による制定を確かめる。"""
+    """日本国憲法の正本で、前文、法令番号のない法令、改正のない法令を確かめる。"""
 
     REV = "gcbptr34"  # 制定時
 
