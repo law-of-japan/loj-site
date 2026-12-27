@@ -166,6 +166,12 @@ class HolidaySite(unittest.TestCase):
                 self.assertIn("法令の本文の正は", foot)
                 self.assertIn("今の条文は2026年（令和8年）12月6日時点で選んでいます。", foot)
                 self.assertIn('<a href="/base/about/">このサイトについて</a>', foot)
+                self.assertIn('<a href="/base/">LoJ（Law of Japan）</a>', foot)   # 入口のページへ（#81）
+
+    def test_about_links_to_entry(self):
+        """サイトの説明のページの本文の「LoJ」も、入口のページへ向ける（#81）。"""
+        body = self.read("about", "index.html").split('<footer class="site-foot">')[0]
+        self.assertIn('<a href="/base/">LoJ（Law of Japan）</a>', body)
 
     def test_no_pending_notice(self):
         """まだ施行されていない版がなければ、知らせを埋め込まない。"""
@@ -198,7 +204,8 @@ class HolidaySite(unittest.TestCase):
         self.assertIn('<p class="sub">公式なものではありません。</p>', entry)
         listing = self.read("laws", "index.html")
         self.assertIn(f'href="/base/laws/{LAW}/"', listing)
-        # 本サイトのページの名前（左上）は、入口のページでなく法令の一覧へ戻る
+        # 本サイトのページの名前（左上）は法令の一覧へ戻り、法令の一覧でだけ入口のページへ移る（#81）
+        self.assertIn('<a class="brand" href="/base/">テスト</a>', listing)
         self.assertIn('<a class="brand" href="/base/laws/">テスト</a>', self.read("laws", LAW, "index.html"))
 
     def test_entry_examples_resolve(self):
