@@ -95,7 +95,7 @@ python -m unittest discover -s tests -v
 
 版パッケージを読む試験は、[検査器](#検査器)を取得していなければ飛ばす（環境変数`LOJ_REQUIRE_VALIDATOR=1`のときは、飛ばさずに失敗させる。CIではこうする）。
 
-JavaScriptの振る舞いを確かめる試験（配色の切替は`tests/test_theme.py`、`site.js`は`tests/test_site_js.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす（環境変数`LOJ_REQUIRE_BROWSER=1`のときは、飛ばさずに失敗させる。CIではこうする）。ブラウザは環境変数`LOJ_BROWSER`に実行ファイルのパスを入れて選べる（前の名前の`LOJ_THEME_BROWSER`も読む）。
+JavaScriptの振る舞いを確かめる試験（配色の切替は`tests/test_theme.py`、`site.js`は`tests/test_site_js.py`）は、ヘッドレスのChrome（Chromium・Edge）を使う。ブラウザがないときは飛ばす（環境変数`LOJ_REQUIRE_BROWSER=1`のときは、飛ばさずに失敗させる。UbuntuのCIではこうする）。環境変数`LOJ_SKIP_BROWSER=1`のときは、ブラウザがあっても飛ばす。法令にもOSにもよらず、時間がかかる試験なので、WindowsのCIと、毎日の作り直しではこうする。ブラウザは環境変数`LOJ_BROWSER`に実行ファイルのパスを入れて選べる（前の名前の`LOJ_THEME_BROWSER`も読む）。
 
 ## GitHub Actions の依存の固定
 

@@ -1,8 +1,8 @@
 name: CI
 
+# Not on push: a branch with an open pull request would run everything twice. Pushes to main are
+# tested by pages.yml before the site is published.
 on:
-  push:
-    branches-ignore: [main]
   pull_request:
   workflow_dispatch:
 
@@ -88,7 +88,10 @@ jobs:
         env:
           LOJ_HOLIDAY_REPO: 19480720-law-178
           LOJ_ROOT: .
-          LOJ_REQUIRE_BROWSER: '1'
+          # the browser tests start a browser for each page, which takes minutes on Windows. They do not
+          # depend on the OS or on the laws, so they run on Linux only
+          LOJ_REQUIRE_BROWSER: ${{ runner.os == 'Linux' && '1' || '' }}
+          LOJ_SKIP_BROWSER: ${{ runner.os != 'Linux' && '1' || '' }}
           LOJ_REQUIRE_VALIDATOR: '1'
         run: python -m unittest discover -s tests -v
       # an article range (article/12:13) makes a path that Windows cannot create

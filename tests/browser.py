@@ -4,7 +4,7 @@
 新しい依存（Node・Playwright等）は使わない。ブラウザは`LOJ_BROWSER`で選べる（`LOJ_THEME_BROWSER`も読む）。
 
 ブラウザがないとき、DOMを書き出せないときは、手元では飛ばす。`LOJ_REQUIRE_BROWSER=1`のとき（CI）は、
-飛ばさずに失敗させる。
+飛ばさずに失敗させる。`LOJ_SKIP_BROWSER=1`のときは、ブラウザがあっても飛ばす（両方あれば、飛ばさない）。
 """
 from __future__ import annotations
 
@@ -110,6 +110,8 @@ def require(case):
             raise AssertionError(f"{case.__name__}: {reason}（LOJ_REQUIRE_BROWSER=1）")
         raise unittest.SkipTest(reason)
 
+    if os.environ.get("LOJ_SKIP_BROWSER") == "1" and os.environ.get("LOJ_REQUIRE_BROWSER") != "1":
+        raise unittest.SkipTest("LOJ_SKIP_BROWSER=1")
     browser = find_browser()
     if not browser:
         unavailable("ブラウザがない")

@@ -103,6 +103,9 @@ jobs:
           LOJ_HOLIDAY_REPO: 19480720-law-178
           LOJ_ROOT: .
           LOJ_REQUIRE_VALIDATOR: '1'
+          # a scheduled run rebuilds the code that was tested when it was pushed. The browser tests use
+          # small pages of their own, not the laws, so they would give the same result again
+          LOJ_SKIP_BROWSER: ${{ github.event_name == 'schedule' && '1' || '' }}
         run: python -m unittest discover -s tests -v
       - name: Build
         run: python -m loj_site.build --root . --out dist
