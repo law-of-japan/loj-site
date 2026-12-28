@@ -1081,23 +1081,22 @@ class ChangeSummaryMacro(unittest.TestCase):
 
 
 @pk.needs_validator
+@unittest.skipIf(os.name == "nt", "Windowsでは範囲の削除条のページを作れない")
 @unittest.skipUnless(HAVE_CIVIL, "民法・登録台帳のcheckoutがない")
 class CivilCodeSite(unittest.TestCase):
     """民法の正本で、収録を確認していない法令として、版を版ページにだけ出すことを確かめる。
 
-    民法は、制定時の版（7m3x9k2t）と明治31年法律第9号による改正後の版（6pjxqbkh）を収録し、
-    どちらも明治31年7月16日施行と確かめてある。それより後の改正は収録していない。
+    民法は、制定時の版（7m3x9k2t）・明治31年法律第9号による改正後の版（6pjxqbkh）から
+    途中の版までを収録しており、収録を確認していない。範囲の削除条（article/14:18）を含むため、
+    Windowsでは飛ばす。
     """
 
     @classmethod
     def setUpClass(cls):
         cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
         cfg = b.Config("https://example.org", "/base", "テスト", [CIVIL])
         cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 6))
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.out, ignore_errors=True)
 
     def read(self, *parts):
         with open(os.path.join(self.out, "laws", CIVIL, *parts, "index.html"), encoding="utf-8") as f:
@@ -1105,15 +1104,19 @@ class CivilCodeSite(unittest.TestCase):
 
     def test_no_current_text(self):
         law = self.laws[0]
-        self.assertEqual([r.id for r in law.revs], ["7m3x9k2t", "6pjxqbkh"])     # 同日は basedOn の順
+        self.assertEqual([r.id for r in law.revs[:2]], ["7m3x9k2t", "6pjxqbkh"])     # 同日は basedOn の順
+        self.assertGreaterEqual(len(law.revs), 15)
         self.assertEqual(law.undated, [])
+        self.assertIsNone(law.current)
         self.assertFalse(os.path.exists(os.path.join(self.out, "laws", CIVIL, "text")))
 
     def test_revision_bands(self):
+        last = self.laws[0].latest
+        self.assertIsNotNone(last)
         self.assertIn("<strong>今の条文ではありません。</strong>", self.read("v", "7m3x9k2t"))
-        self.assertIn("<strong>今の条文か分かりません。</strong>", self.read("v", "6pjxqbkh"))
+        self.assertIn("<strong>今の条文か分かりません。</strong>", self.read("v", last.id))
         self.assertIn("<strong>今の条文と同じか分かりません。</strong>",
-                      self.read("v", "6pjxqbkh", "text", "main", "article", "725"))
+                      self.read("v", last.id, "text", "main", "article", "725"))
 
     def test_not_in_sitemap(self):
         self.assertEqual([u for u in self.site.sitemap if f"/laws/{CIVIL}/" in u], [])
@@ -1128,7 +1131,8 @@ class CivilCodeSite(unittest.TestCase):
         self.assertNotIn("<h3>収録した法令</h3>", laws)
         self.assertIn("<h3>版の記録だけの法令</h3>", laws)
         self.assertIn(f'<a class="law-name" href="/base/laws/{CIVIL}/">民法</a>', laws)
-        self.assertIn("1898年（明治31年）7月16日施行の版まで", laws)
+        last = [r for r in self.laws[0].revs if r.has_text][-1]
+        self.assertIn(f"{dates.jp(last.date)}施行の版まで", laws)
         # 見本の法令（祝日法）を載せない設定なので、見本の頁は出さない
         sources = html[html.index('id="sources"'):html.index('id="egov"')]
         self.assertNotIn('class="sources"', sources)
@@ -1164,15 +1168,6 @@ class CivilCodeSite(unittest.TestCase):
         self.assertIn("変わった箇所: 第七百二十五條〜第千百四十六條（422か条、", lead)
         self.assertLess(len(lead), 600)
         self.assertEqual(lead.count("第七百二十六條"), 0)
-
-    def test_unit_paths_have_no_colon(self):
-        """Windowsで生成が止まらないよう、ページを作る単位のノードIDに`:`（範囲の削除条）がないことを確かめる。
-
-        版が増えて`:`を含む単位ができたら、この試験は落ちる。そのときはWindowsのCIでの生成の扱いを決める。
-        """
-        units = [u.id for r in self.laws[0].revs for u in r.units()]
-        self.assertTrue(units)                      # 単位がなくて素通りしないように
-        self.assertEqual([i for i in units if ":" in i], [])
 
 
 @pk.needs_validator
