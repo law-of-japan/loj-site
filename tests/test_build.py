@@ -77,6 +77,22 @@ class HolidaySite(unittest.TestCase):
             with self.subTest(page=os.path.relpath(page, self.out)):
                 self.assertEqual(len(ids), len(set(ids)))
 
+    def test_favicons(self):
+        """全ページがファビコンとタッチアイコンを参照し、ファイルがサイトの直下に置かれる。"""
+        for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
+            self.assertTrue(os.path.isfile(os.path.join(self.out, name)))
+        links = (
+            '<link rel="icon" href="/base/favicon.ico" sizes="32x32">',
+            '<link rel="icon" href="/base/favicon.svg" type="image/svg+xml">',
+            '<link rel="apple-touch-icon" href="/base/apple-touch-icon.png">',
+        )
+        for page in self.pages():
+            with open(page, encoding="utf-8") as f:
+                head = f.read().split("</head>")[0]
+            with self.subTest(page=os.path.relpath(page, self.out)):
+                for link in links:
+                    self.assertIn(link, head)
+
     def test_theme_button_on_every_page(self):
         # 配色の切替は、loj-spec-siteと同じボタンと同じtheme.js（同じ保存の鍵）による
         button = ('<button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button"'

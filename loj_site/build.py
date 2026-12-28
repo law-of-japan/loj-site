@@ -257,6 +257,8 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
             with open(os.path.join(HERE, "assets", "dads", "tokens.css"), encoding="utf-8") as f:
                 text = f.read() + "\n" + text
         site.write(f"assets/{name}", text)
+    for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
+        shutil.copyfile(os.path.join(HERE, "assets", name), os.path.join(out, name))
     site.write("404.html", site.env.get_template("404.html").render(canonical="", noindex=True))
     site.write("sitemap.xml", site.env.get_template("sitemap.xml").render(urls=site.sitemap))
     site.write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {cfg.origin}{cfg.base_path}/sitemap.xml\n")

@@ -62,7 +62,7 @@ python -m http.server 8000 --directory dist
 | `loj_site/document.py` | 検査器の意味ASTから、表示のための木（条・項・号・表・分類の見出し）を作る。表示に対応していない構造では止める |
 | `loj_site/dates.py` | 日付の表示（西暦に和暦を添える） |
 | `loj_site/templates/` | ページの雛形（Jinja2） |
-| `loj_site/assets/` | CSS・JavaScript。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
+| `loj_site/assets/` | CSS・JavaScript・アイコン。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
 | `loj_site/validator.py` | 検査器（loj-validator）の取得（`fetch`）と、版パッケージを検査して意味ASTを読む処理（`read_ast`） |
 | `validator.json` | 使う検査器の版と、OSごとのSHA-256 |
