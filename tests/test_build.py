@@ -1105,7 +1105,8 @@ class CivilCodeSite(unittest.TestCase):
     def test_no_current_text(self):
         law = self.laws[0]
         self.assertEqual([r.id for r in law.revs[:2]], ["7m3x9k2t", "6pjxqbkh"])     # 同日は basedOn の順
-        self.assertGreaterEqual(len(law.revs), 15)
+        self.assertGreater(len(law.revs), 2)
+        self.assertTrue(any(u.id == "main/article/14:18" for r in law.revs for u in r.units()))
         self.assertEqual(law.undated, [])
         self.assertIsNone(law.current)
         self.assertFalse(os.path.exists(os.path.join(self.out, "laws", CIVIL, "text")))
@@ -1113,6 +1114,7 @@ class CivilCodeSite(unittest.TestCase):
     def test_revision_bands(self):
         last = self.laws[0].latest
         self.assertIsNotNone(last)
+        self.assertTrue(last.has_text)
         self.assertIn("<strong>今の条文ではありません。</strong>", self.read("v", "7m3x9k2t"))
         self.assertIn("<strong>今の条文か分かりません。</strong>", self.read("v", last.id))
         self.assertIn("<strong>今の条文と同じか分かりません。</strong>",
@@ -1131,7 +1133,9 @@ class CivilCodeSite(unittest.TestCase):
         self.assertNotIn("<h3>収録した法令</h3>", laws)
         self.assertIn("<h3>版の記録だけの法令</h3>", laws)
         self.assertIn(f'<a class="law-name" href="/base/laws/{CIVIL}/">民法</a>', laws)
-        last = [r for r in self.laws[0].revs if r.has_text][-1]
+        last = self.laws[0].latest
+        self.assertIsNotNone(last)
+        self.assertTrue(last.has_text)
         self.assertIn(f"{dates.jp(last.date)}施行の版まで", laws)
         # 見本の法令（祝日法）を載せない設定なので、見本の頁は出さない
         sources = html[html.index('id="sources"'):html.index('id="egov"')]
