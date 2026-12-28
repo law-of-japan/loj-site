@@ -63,6 +63,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Era Name Act (d29fegjvfh)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/d29fegjvfh
+          path: d29fegjvfh
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:
