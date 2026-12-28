@@ -1448,6 +1448,44 @@ class ConstitutionSite(unittest.TestCase):
         self.assertEqual(toc.count(">前文</span>"), 1)
 
 
+ERA_NAME = "d29fegjvfh"
+HAVE_ERA_NAME = all(os.path.isdir(os.path.join(ROOT, n)) for n in (ERA_NAME, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_ERA_NAME, "元号法・登録台帳のcheckoutがない")
+class EraNameActSite(unittest.TestCase):
+    """元号法の正本で、本則に条がなく項だけの法令を確かめる。"""
+
+    REV = "gs8jnwgz"  # 制定時
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [ERA_NAME])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 28))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", ERA_NAME, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_current_revision(self):
+        self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
+        page = self.read()
+        self.assertIn("今の条文", page)
+        self.assertNotIn("今の条文は載せていない", page)
+
+    def test_paragraphs_of_main_provision(self):
+        """本則の項を法令ページに出し、項ごとのページへつなぐ。"""
+        page = self.read()
+        for n, text in ((1, "１　元号は、政令で定める。"), (2, "２　元号は、皇位の継承があつた場合に限り改める。")):
+            self.assertIn(f'id="main/paragraph/{n}"', page)
+            self.assertIn(f'href="/base/laws/{ERA_NAME}/text/main/paragraph/{n}/"', page)
+            self.assertIn(f"<p>{text}</p>", page)
+            self.assertIn(f"<p>{text}</p>", self.read("text", "main", "paragraph", str(n)))
+
+
 @pk.needs_validator
 class StopBuild(unittest.TestCase):
     """検査に合格しない版・表示できない構造があれば、生成を止め、前に作った`--out`を残す（docs/policy.md）。"""
