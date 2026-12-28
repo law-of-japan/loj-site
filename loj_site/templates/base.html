@@ -7,6 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% set page_title = self.title()|trim %}
 <title>{{ page_title }}{% if page_title != site_label %} | {{ site_label }}{% endif %}</title>
+<link rel="icon" href="{{ u() }}favicon.ico" sizes="32x32">
+<link rel="icon" href="{{ u() }}favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{ u() }}apple-touch-icon.png">
 {% if noindex %}
 <meta name="robots" content="noindex">
 {% endif %}
