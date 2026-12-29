@@ -192,7 +192,7 @@ r.list = !!band.querySelector('nav');
 # 作り直しが止まった・遅れたときの知らせ（data-pending）
 def pending_page(self_from, other_from):
     return f"""
-<div class="notice warn" role="note" data-pending hidden><strong class="notice-head" data-pending-head>その後に施行された改正</strong><strong class="notice-head" data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>
+<div class="notice warn" role="note" data-pending hidden><strong class="notice-head" data-pending-head>その後に施行された改正</strong><strong class="notice-head" data-pending-head="self" hidden>この版は、ページ更新後に施行されました</strong>
   <ul>
     <li data-from="{self_from}" data-self hidden>この版</li>
     <li data-from="{other_from}" hidden><a href="#">次の版</a></li>
@@ -329,7 +329,7 @@ class DateLookup(Browser):
             with self.subTest(date=date):
                 out = self.open(at_files(table=GAP_TABLE), f"at/?date={date}")
                 self.assertIsNone(self.landed(out))
-                self.assertEqual(result(out), {"msg": f"この日の条文は載せていません（{GAP}施行の改正の本文を収録していません）。",
+                self.assertEqual(result(out), {"msg": f"この日の条文は掲載していません（{GAP}施行の改正の本文を収録していません）。",
                                                "input": date})
         for date, rid in (("2009-12-31", "bbbb"), ("2020-01-01", "cccc")):
             with self.subTest(date=date):

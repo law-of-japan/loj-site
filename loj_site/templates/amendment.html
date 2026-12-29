@@ -13,7 +13,7 @@
 </header>
 
 <section class="block lead">
-  <h2>何が変わったか</h2>
+  <h2>改正の内容</h2>
   <p class="headline-big">{{ rev.headline.text }}</p>
   {% if rev.headline.by == "notes" %}
   <p class="by-note"><span class="by notes">LoJによる要約</span>{% if rev.headline.sources %}出典: {% for s in rev.headline.sources %}<a class="ext" href="{{ s.uri }}" rel="noopener">{{ s.title }}</a>{% if not loop.last %}、{% endif %}{% endfor %}{% endif %}</p>
@@ -25,7 +25,7 @@
 
 {% if rev.reason %}
 <section class="block">
-  <h2>なぜ変わったか</h2>
+  <h2>改正の理由</h2>
   <div class="lojnote">
     <span class="by notes">LoJによる要約</span>
     <p>{{ rev.reason.text }}</p>
@@ -40,7 +40,7 @@
   {# 本文のない版をまたいで比べない（docs/policy.md「本文のない版」） #}
   <p>{{ '改正後' if not rev.has_text else '改正前' }}の本文を収録していないため、新旧対照はありません。</p>
   {% else %}
-  <p class="note">改正の前後の本文を比べたもので、改正法の改正規定そのものではありません。</p>
+  <p class="note">改正の前後の本文を比較したもので、改正法の改正規定そのものではありません。</p>
   {% endif %}
   {% for c in compare or [] %}
   <div class="cmp">
@@ -52,7 +52,7 @@
         {% if r.state == "folded" %}
         <tr class="folded"><td colspan="2">（変更のない表の行 {{ r.count }}）</td></tr>
         {% elif r.state == "spans" %}
-        <tr class="folded"><td colspan="2">（字は同じで、表の欄の結合だけが違う）</td></tr>
+        <tr class="folded"><td colspan="2">（文字は同じで、表の欄の結合のみ異なる）</td></tr>
         {% else %}
         <tr class="{{ r.state }} {{ r.kind }}">
           <td class="old">{% if r.old %}{{ m.marked(r.old) }}{% else %}<span class="none">（なし）</span>{% endif %}</td>
@@ -74,10 +74,10 @@
   <h2>記録</h2>
   <dl class="facts">
     <div><dt>改正法</dt><dd><a href="{{ u('laws', rel['from']['id']) }}">{{ amending_label(rel) }}</a></dd></div>
-    {% if promulgated.value %}<div><dt>公布</dt><dd>{{ jp(promulgated.value) }}{% if (promulgated.verification or {}).state == 'unverified' %}（官報の発行日とはまだ照合していない）{% endif %}</dd></div>{% endif %}
+    {% if promulgated.value %}<div><dt>公布</dt><dd>{{ jp(promulgated.value) }}{% if (promulgated.verification or {}).state == 'unverified' %}（官報の発行日とは未照合）{% endif %}</dd></div>{% endif %}
     <div><dt>施行</dt><dd>{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}</dd></div>
     {% if rev.conditions %}<div><dt>適用の特別の定め</dt><dd>{% for c in rev.conditions %}{% if rev.condition_scope(c) %}対象: {{ rev.condition_scope(c) }}<br>{% endif %}<span class="condition-text">{{ c.text }}</span>{% for s in law.source_refs(c.evidence) %}（{{ s.title }}{% if s.locator %} {{ s.locator }}{% endif %}）{% endfor %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>{% endif %}
-    <div><dt>版</dt><dd>{% if rev.prev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">改正前の全文</a>{% else %}改正前の本文は収録していない{% endif %} · {% if rev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.id) }}">改正後の全文</a>{% else %}改正後の本文は収録していない{% endif %}</dd></div>
+    <div><dt>版</dt><dd>{% if rev.prev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">改正前の全文</a>{% else %}改正前の本文は未収録{% endif %} · {% if rev.has_text %}<a href="{{ u('laws', law.rid, 'v', rev.id) }}">改正後の全文</a>{% else %}改正後の本文は未収録{% endif %}</dd></div>
   </dl>
   <h3>改正の指示（改正法の文）</h3>
   <ul class="instructions">

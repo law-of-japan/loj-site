@@ -104,8 +104,8 @@ class Rev:
 
     @property
     def when(self) -> str:
-        """版を施行日で呼ぶ名前（「{施行日}施行の版」）。施行日の確定しない版では「施行日を確かめていない版」。"""
-        return "施行日を確かめていない版" if self.undated else f"{dates.jp(self.date)}施行の版"
+        """版を施行日で呼ぶ名前（「{施行日}施行の版」）。施行日の確定しない版では「施行日未確認の版」。"""
+        return "施行日未確認の版" if self.undated else f"{dates.jp(self.date)}施行の版"
 
     @property
     def label(self) -> str:
@@ -224,7 +224,7 @@ class Law:
 
 
 def coverage_confirmed_on(repo: str) -> str | None:
-    """`coverage`を今の内容にしたcommitの日（収録を確認した日）。gitの履歴がなければNone。"""
+    """`coverage`を今の内容にしたcommitの日（収録確認日）。gitの履歴がなければNone。"""
     log = git(repo, "log", "--format=%H %cs", "--", "history.yaml")
     if not log:
         return None

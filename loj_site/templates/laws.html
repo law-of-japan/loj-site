@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}法令を読む{% endblock %}
-{% block description %}官報等の原典で確かめた法令の本文と、その改正の移り変わりを読めるサイトです。{% endblock %}
+{% block description %}官報等の原典で確認した法令の本文と、その改正履歴を読めるサイトです。{% endblock %}
 {# 左上の名前は、法令の一覧でだけ入口のページへ向ける（docs/policy.md「公開するドメイン」） #}
 {% block brand %}<a class="brand" href="{{ u() }}">{{ cfg.site_name }}</a>{% endblock %}
 {% block main %}
 <header class="page-head">
   <h1>{{ cfg.site_name }}</h1>
-  <p class="sub">官報等の原典で確かめた法令の本文と、その改正の移り変わりを読めるサイトです。</p>
+  <p class="sub">官報等の原典で確認した法令の本文と、その改正履歴を読めるサイトです。</p>
 </header>
 <section class="block">
-  <h2>収録している法令</h2>
+  <h2>掲載法令</h2>
   <ul class="law-list">
   {% for law in laws %}
     <li>
