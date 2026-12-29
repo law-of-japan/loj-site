@@ -35,7 +35,7 @@ class Config:
     base_path: str
     site_name: str
     laws: list[str]
-    report_url: str = REPORT_URL    # 誤りを知らせるフォーム。`?`を含むこと（サイトは`&page=`で見ていたページのURLを付ける）
+    report_url: str = REPORT_URL    # 誤りを報告するフォーム。`?`を含むこと（サイトは`&page=`で見ていたページのURLを付ける）
 
     def url(self, *parts: str) -> str:
         """サイト内のパス。末尾に`/`を付ける（ディレクトリのページ）。"""

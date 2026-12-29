@@ -10,11 +10,11 @@
     {% if cur and r.id == cur.id %}<span class="chip">今の条文</span>{% endif %}
     {% if r.date > today.isoformat() %}<span class="chip">施行前</span>{% endif %}
     {% if r.conditions %}<span class="chip">適用に特別の定め</span>{% endif %}
-    {% if not r.has_text %}<span class="chip">本文を収録していない</span>{% endif %}
+    {% if not r.has_text %}<span class="chip">本文未収録</span>{% endif %}
     <div>{{ m.headline(r) }}</div>
     {% else %}
     <span class="tl-title">制定（{{ law.number }}）</span>{% if cur and r.id == cur.id %} <span class="chip">今の条文</span>{% endif %}
-    {% if not r.has_text %} <span class="chip">本文を収録していない</span>{% endif %}
+    {% if not r.has_text %} <span class="chip">本文未収録</span>{% endif %}
     {% endif %}
     {# 本文のない版には版ページがない（docs/policy.md「本文のない版」） #}
     {% if r.has_text %}<div class="tl-links"><a href="{{ u('laws', law.rid, 'v', r.id) }}">この版の全文</a></div>{% endif %}
@@ -22,7 +22,7 @@
 </li>
 {% endmacro %}
 {% block title %}{{ law.title }}（{{ law.number }}）{% endblock %}
-{% block description %}{% if cur %}{{ law.title }}（{{ law.number }}）の今の条文と、改正の移り変わりです。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正の移り変わりです。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ載せていません。{% endif %}{% endblock %}
+{% block description %}{% if cur %}{{ law.title }}（{{ law.number }}）の今の条文と、改正履歴です。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正履歴です。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ掲載していません。{% endif %}{% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">法令</p>
@@ -31,11 +31,11 @@
 </header>
 
 {% if not law.revs %}
-<div class="notice warn" role="note"><strong class="notice-head">今の条文はまだ載せていない</strong>施行日が確定しない等の理由で、今の条文とする版がありません。</div>
+<div class="notice warn" role="note"><strong class="notice-head">今の条文はまだ掲載していない</strong>施行日が確定しない等の理由で、今の条文とする版がありません。</div>
 {% elif not law.confirmed %}
-<div class="notice warn" role="note"><strong class="notice-head">今の条文は載せていない</strong>途中の改正までしか収録していないため、収録した版が今の条文か分かりません。</div>
+<div class="notice warn" role="note"><strong class="notice-head">今の条文は掲載していない</strong>途中の改正までしか収録していないため、収録した版が今の条文か不明です。</div>
 {% elif law.gap %}
-<div class="notice warn" role="note"><strong class="notice-head">今の条文は載せていない</strong>{{ jp(law.gap.date) }}施行の改正の本文を収録していないため、今の条文を示せません。</div>
+<div class="notice warn" role="note"><strong class="notice-head">今の条文は掲載していない</strong>{{ jp(law.gap.date) }}施行の改正の本文を収録していないため、今の条文を示せません。</div>
 {% endif %}
 {% for r in future %}
 <div class="notice" role="note"><strong class="notice-head">{{ jp(r.date) }}に施行される改正があります</strong>{% if r.relation %}<a href="{{ u('laws', law.rid, 'amendments', r.relation['from']['id']) }}">{{ amending_label(r.relation) }}</a>{% else %}{{ r.name }}{% endif %}</div>
@@ -99,15 +99,15 @@
     {% if law.original_title and law.original_title != law.title %}
     <div><dt>原文の題名</dt><dd>{{ law.original_title }}</dd></div>
     {% endif %}
-    <div><dt>収録を確認した日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed and law.revs %}（制定から今の条文までの改正をすべて収録していることを確かめた日）{% endif %}</dd></div>
+    <div><dt>収録確認日</dt><dd>{% if law.coverage_date %}{{ jp(law.coverage_date) }}{% else %}不明{% endif %}{% if law.confirmed and law.revs %}（制定から今の条文までの改正をすべて収録していることを確認した日）{% endif %}</dd></div>
     {% if law.undated %}
-    <div><dt>施行日を確かめていない版</dt><dd>{% for r in law.undated %}<a href="{{ u('laws', law.rid, 'v', r.id) }}">{{ r.name }}の全文</a>{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>
+    <div><dt>施行日未確認の版</dt><dd>{% for r in law.undated %}<a href="{{ u('laws', law.rid, 'v', r.id) }}">{{ r.name }}の全文</a>{% if not loop.last %}<br>{% endif %}{% endfor %}</dd></div>
     {% endif %}
     {% if law.revs %}
     <div><dt>引用・確認</dt><dd>{% if cur %}<a href="{{ u('laws', law.rid, 'v', cur.id) }}">今の条文の全文（この版に固定したページ）</a><br>{% endif %}<a href="{{ u('laws', law.rid, 'at') }}">日付を指定して、その日の条文を見る</a></dd></div>
     {% endif %}
     {% if law.egov_urls %}
-    <div><dt>ほかのサイト</dt><dd>{% for url in law.egov_urls %}<a class="ext" href="{{ url }}" rel="noopener">e-Gov法令検索の同じ法令</a>{% if not loop.last %}、{% endif %}{% endfor %}（LoJの本文の出典ではない）</dd></div>
+    <div><dt>外部サイト</dt><dd>{% for url in law.egov_urls %}<a class="ext" href="{{ url }}" rel="noopener">e-Gov法令検索の同じ法令</a>{% if not loop.last %}、{% endif %}{% endfor %}（LoJの本文の出典ではない）</dd></div>
     {% endif %}
   </dl>
 </section>

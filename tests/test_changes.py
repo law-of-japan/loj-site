@@ -129,7 +129,7 @@ class Changes(unittest.TestCase):
         self.assertEqual([x["op"] for x in cs], ["delete", "delete", "delete", "replace"])
 
     def test_title_headline_without_summary(self):
-        """題名による一言は、概要を付けず、変わった箇所の数だけを添える（#71）。"""
+        """題名による一言は、概要を付けず、変更箇所の数だけを添える（#71）。"""
         self.assertEqual(c.title_headline("平成三十年法律第五十七号", 422),
                          "平成三十年法律第五十七号による改正（422か所）")
         self.assertEqual(c.title_headline("平成三十年法律第五十七号", 0), "平成三十年法律第五十七号による改正")

@@ -51,8 +51,8 @@
 {# このページが示す版（版ページ・版の中の条）。施行日が来たのがそれなら「その後に施行された改正」と言わない #}
 {% set own = rev.id if rev is defined and rev else none %}
 <div class="notice warn" role="note" data-pending hidden><strong class="notice-head" data-pending-head>このページは、その後に施行された改正を反映していません</strong>
-  {%- if pending|selectattr('rev_id', 'equalto', own)|list %}<strong class="notice-head" data-pending-head="self" hidden>この版は、ページを作った後に施行されました</strong>{% endif -%}
-  {{ jp(today) }}の時点で作ったページです。
+  {%- if pending|selectattr('rev_id', 'equalto', own)|list %}<strong class="notice-head" data-pending-head="self" hidden>この版は、ページ更新後に施行されました</strong>{% endif -%}
+  {{ jp(today) }}時点で作成したページです。
   <ul class="plain">
     {% for p in pending %}
     {% if p.rev_id == own %}
@@ -67,11 +67,11 @@
 {% block main %}{% endblock %}
 <footer class="site-foot">
 {% block foot %}
-  <p>このサイトは<a href="{{ u() }}">LoJ（Law of Japan）</a>の正本から機械で作った、法令を読むためのページです。法令の本文の正は、各法令リポジトリの版パッケージと、その出典（官報等）です。</p>
+  <p>このサイトは<a href="{{ u() }}">LoJ（Law of Japan）</a>の法令を読むために組版されたページです。法令の本文の正は、各法令リポジトリの版パッケージとその出典（官報等）です。</p>
   <p>今の条文は{{ jp(today) }}時点で選んでいます。</p>
   <ul class="foot-links">
     <li><a href="{{ u('about') }}">このサイトについて</a></li>
-    <li><a href="{{ cfg.report_url }}{% if canonical %}&amp;page={{ canonical|urlencode }}{% endif %}">誤りを知らせる</a></li>
+    <li><a href="{{ cfg.report_url }}{% if canonical %}&amp;page={{ canonical|urlencode }}{% endif %}">誤りを報告する</a></li>
   </ul>
 {% endblock %}
 </footer>

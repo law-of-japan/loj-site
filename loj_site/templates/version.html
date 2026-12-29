@@ -13,10 +13,10 @@
 </header>
 
 {% if rev.undated %}
-<div class="band diff" role="note"><strong>施行日を確かめていない版です。</strong>今の条文としては扱っていません。{% if cur %}<a href="{{ u('laws', law.rid) }}">今の条文を見る</a>{% endif %}</div>
+<div class="band diff" role="note"><strong>施行日未確認の版です。</strong>今の条文としては扱っていません。{% if cur %}<a href="{{ u('laws', law.rid) }}">今の条文を見る</a>{% endif %}</div>
 {% elif not law.confirmed and rev.date <= today.isoformat() %}
 {% if law.latest and rev.id == law.latest.id %}
-<div class="band diff" role="note"><strong>今の条文か分かりません。</strong>この法令は途中の改正までしか収録していません。</div>
+<div class="band diff" role="note"><strong>今の条文か不明です。</strong>この法令は途中の改正までしか収録していません。</div>
 {% else %}
 <div class="band diff" role="note"><strong>今の条文ではありません。</strong>{{ jp(rev.date) }}に施行された版です。</div>
 {% endif %}
@@ -34,10 +34,10 @@
 <nav class="pager" aria-label="前後の版">
   {# 本文のない版には版ページがないので、リンクにしない（docs/policy.md「本文のない版」） #}
   {% if rev.prev and rev.prev.has_text %}<a rel="prev" href="{{ u('laws', law.rid, 'v', rev.prev.id) }}">← 前の版（{{ jp(rev.prev.date) }}）</a>
-  {%- elif rev.prev %}<span>← 前の版（{{ jp(rev.prev.date) }}。本文を収録していない）</span>
+  {%- elif rev.prev %}<span>← 前の版（{{ jp(rev.prev.date) }}。本文未収録）</span>
   {%- else %}<span></span>{% endif %}
   {% if rev.next and rev.next.has_text %}<a rel="next" href="{{ u('laws', law.rid, 'v', rev.next.id) }}">次の版（{{ jp(rev.next.date) }}）→</a>
-  {%- elif rev.next %}<span>次の版（{{ jp(rev.next.date) }}。本文を収録していない）→</span>{% endif %}
+  {%- elif rev.next %}<span>次の版（{{ jp(rev.next.date) }}。本文未収録）→</span>{% endif %}
 </nav>
 {% endif %}
 
@@ -83,14 +83,14 @@
   {% set t = rev.data.get('text') or {} %}
   <dl class="facts">
     <div><dt>施行</dt><dd>{% if rev.undated %}確定していない{% if rev.data.effective.reason %}（{{ rev.data.effective.reason }}）{% endif %}{% else %}{{ jp(rev.date) }}{% if rev.data.effective.raw %}（{{ rev.data.effective.raw }}）{% endif %}{% endif %}</dd></div>
-    <div><dt>本文</dt><dd>{{ {'complete': '全文を収録', 'partial': '一部だけ収録', 'absent': '本文なし'}.get(t.get('status'), t.get('status')) }}</dd></div>
+    <div><dt>本文</dt><dd>{{ {'complete': '全文を収録', 'partial': '一部のみ収録', 'absent': '本文なし'}.get(t.get('status'), t.get('status')) }}</dd></div>
     <div><dt>字体の照合</dt><dd>{{ {'verified': '確認済み', 'unverified': '未確認'}.get(t.get('glyphCheck'), t.get('glyphCheck') or '記録なし') }}</dd></div>
     {% if t.get('correctionsSurveyed') %}
-    <div><dt>官報の正誤</dt><dd>{{ {'surveyed': '調べた', 'unsurveyed': '網羅的には調べていない', 'confirmed': '調べた'}.get(t.correctionsSurveyed.state, t.correctionsSurveyed.state) }}{% if t.correctionsSurveyed.reason %}（{{ t.correctionsSurveyed.reason }}）{% endif %}</dd></div>
+    <div><dt>官報の正誤</dt><dd>{{ {'surveyed': '調査済み', 'unsurveyed': '網羅的には未調査', 'confirmed': '調査済み'}.get(t.correctionsSurveyed.state, t.correctionsSurveyed.state) }}{% if t.correctionsSurveyed.reason %}（{{ t.correctionsSurveyed.reason }}）{% endif %}</dd></div>
     {% endif %}
   </dl>
   <h3>本文の出典</h3>
   {{ m.sources(text_sources) }}
-  <p class="note">画像・PDFは<a class="ext" href="{{ law.repo_url }}">法令リポジトリ</a>にあり、リンクはcommit {% if law.commit %}<code>{{ law.commit[:12] }}</code>{% endif %}に固定しています。SHA-256でファイルが同じかを確かめられます。</p>
+  <p class="note">画像・PDFは<a class="ext" href="{{ law.repo_url }}">法令リポジトリ</a>にあり、リンクはcommit {% if law.commit %}<code>{{ law.commit[:12] }}</code>{% endif %}に固定しています。SHA-256でファイルの同一性を確認できます。</p>
 </section>
 {% endblock %}

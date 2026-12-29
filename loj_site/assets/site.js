@@ -149,7 +149,7 @@
         return false;
       }
       if (gap) {
-        msg.textContent = "この日の条文は載せていません（" + gap + "施行の改正の本文を収録していません）。";
+        msg.textContent = "この日の条文は掲載していません（" + gap + "施行の改正の本文を収録していません）。";
         return false;
       }
       const to = form.dataset.base + found + "/";

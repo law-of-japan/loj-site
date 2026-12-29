@@ -22,7 +22,7 @@
     <thead><tr><th scope="col">施行日</th><th scope="col">版</th></tr></thead>
     <tbody>
     {% for date, id, label, gap in table %}
-      <tr><td>{{ jp(date) }}</td><td>{% if gap %}{{ label }}（本文を収録していない）{% else %}<a href="{{ u('laws', law.rid, 'v', id) }}">{{ label }}</a>{% endif %}</td></tr>
+      <tr><td>{{ jp(date) }}</td><td>{% if gap %}{{ label }}（本文未収録）{% else %}<a href="{{ u('laws', law.rid, 'v', id) }}">{{ label }}</a>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -13,14 +13,14 @@ LoJ（Law of Japan）の正本から、一般の人が法令を読める静的�
 |---|---|---|
 | 入口のページ | `/` | LoJ全体の入口。文言とリンクは`loj_site/entry.yaml`にある |
 | 法令の一覧 | `/laws/` | 収録している法令と、その今の条文の施行日 |
-| 法令ページ | `/laws/{Record ID}/` | 題名、施行前の改正の知らせ、今の条文の全文（長い法令は、編・章・節で畳んだ目次）、改正の年表、収録を確認した日 |
+| 法令ページ | `/laws/{Record ID}/` | 題名、施行前の改正の知らせ、今の条文の全文（長い法令は、編・章・節で畳んだ目次）、改正の年表、収録確認日 |
 | 条ページ | `/laws/{Record ID}/text/{ノードID}/` | 一つの条（附則の条・項を含む）の本文と、その条の変遷。パンくずに条の属する編・章・節。附則は`text/supplement/{key}/…`に置く |
-| 改正ページ | `/laws/{Record ID}/amendments/{改正法のRecord ID}/` | 一本の改正で変わった箇所の一言・概要・新旧対照と施行日 |
+| 改正ページ | `/laws/{Record ID}/amendments/{改正法のRecord ID}/` | 一本の改正による変更箇所の一言・概要・新旧対照と施行日 |
 | 版ページ | `/laws/{Record ID}/v/{revision_id}/` | ある版の全文と出典。変わらない参照先 |
 | 版の中の条 | `/laws/{Record ID}/v/{revision_id}/text/{ノードID}/` | ある版の条と、「今の条文と同じか」の帯 |
 | 日付で引く | `/laws/{Record ID}/at/?date=YYYY-MM-DD` | その日に施行されていた版へ移る（ページのJavaScript） |
 | 改正法のページ | `/laws/{改正法のRecord ID}/` | この法律が改めた法令の一覧 |
-| サイトの説明 | `/about/` | 正本との関係、今の条文の選び方、字体、版の比べ方の限界、誤りの知らせ方 |
+| サイトの説明 | `/about/` | 正本との関係、今の条文の選び方、字体、版の比較の限界、誤りの知らせ方 |
 
 `https://law-of-japan.org/`にGitHub Pagesで公開し（`.github/workflows/pages.yml`）、今の版が施行日に切り替わるよう毎日作り直す（[毎日の作り直し](#毎日の作り直し)）。版ページ・版の中の条・日付で引くページは`noindex`とし、検索エンジンに載せるページは[docs/policy.md](docs/policy.md#検索エンジン)に書いた。
 
@@ -38,7 +38,7 @@ python -m http.server 8000 --directory dist
 - 載せる法令・公開のURL（`origin`・`basePath`）は`config.json`で決める。手元で見るときは`--base-path ""`で上書きする。
 - 版パッケージは[検査器](#検査器)で検査して読む。載せる版が検査に合格しないとき、表示に対応していない構造があるときは、生成を止める（[docs/policy.md](docs/policy.md#検査と表示できない構造)）。
 - 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
-- 収録を確認した日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
+- 収録確認日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
 - 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。民法（第十四条〜第十八条）や皇室典範（第十二条及び第十三条）が当たるので、公開の設定（`config.json`）のままではWindowsで生成できない。CIでも、生成はLinuxだけで確かめる。
 
 ## 毎日の作り直し
@@ -68,7 +68,7 @@ python -m http.server 8000 --directory dist
 | `validator.json` | 使う検査器の版と、OSごとのSHA-256 |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`。本則と附則を組ごとに比べる）、概要（`summary`）、変更が小さいときの一言（`headline`） |
 | `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |
-| `.github/ISSUE_TEMPLATE/report.yml` | 全ページの下部の「誤りを知らせる」から開くフォーム |
+| `.github/ISSUE_TEMPLATE/report.yml` | 全ページの下部の「誤りを報告する」から開くフォーム |
 
 ## 検査器
 
