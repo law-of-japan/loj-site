@@ -1597,6 +1597,128 @@ class AccessionHolidayActSite(unittest.TestCase):
         self.assertEqual(broken_links(self.out), [])
 
 
+OLD_EDUCATION = "kfyevv8xbz"
+NEW_EDUCATION = "dce95bjpjm"
+HAVE_OLD_EDUCATION = all(os.path.isdir(os.path.join(ROOT, n)) for n in (OLD_EDUCATION, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_OLD_EDUCATION, "昭和22年制定の教育基本法・登録台帳のcheckoutがない")
+class OldBasicActOnEducationSite(unittest.TestCase):
+    """昭和22年制定の教育基本法の正本で、全部改正で効力のない法令を確かめる（docs/policy.md「効力のない法令」）。"""
+
+    REV = "nh7mm099"  # 制定時
+    ENDED = "2006年（平成18年）12月22日"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [OLD_EDUCATION])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 30))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def law(self, *parts):
+        return self.read("laws", OLD_EDUCATION, *parts)
+
+    def test_no_current_revision(self):
+        law = self.laws[0]
+        self.assertIsNone(law.current)
+        self.assertEqual(law.shown.id, self.REV)
+        self.assertEqual((law.end.date, law.end.verb), ("2006-12-22", "全部改正"))
+
+    def test_never_called_current(self):
+        """どのページでも、この法令の条文を今の条文と言わない。下部の、選んだ日の一文だけは残る。"""
+        for d, _, files in os.walk(os.path.join(self.out, "laws", OLD_EDUCATION)):
+            for f in files:
+                with self.subTest(page=os.path.relpath(d, self.out)), open(os.path.join(d, f), encoding="utf-8") as h:
+                    self.assertNotIn("今の条文", h.read().split('<footer class="site-foot">')[0])
+
+    def test_law_page(self):
+        page = self.law()
+        notice = page.index("今は効力のない法令です")
+        self.assertLess(notice, page.index("最後の条文</h2>"))
+        self.assertIn(f'{self.ENDED}施行の<a href="/base/laws/{NEW_EDUCATION}/">教育基本法（平成十八年法律第百二十号）</a>で、全部が改正されました。', page)
+        self.assertIn("われらは、さきに、日本國憲法を確定し", page)     # 前文も出す
+        self.assertIn(f'<meta name="description" content="教育基本法（昭和二十二年法律第二十五号）は、{self.ENDED}に全部改正され、今は効力がありません。', page)
+
+    def test_bands(self):
+        self.assertIn("今は効力のない法令の、最後の条文の版です。", self.law("v", self.REV))
+        for parts in (("text", "main", "article", "1"), ("v", self.REV, "text", "main", "article", "1")):
+            with self.subTest(parts=parts):
+                page = self.law(*parts)
+                self.assertIn("今は効力のない法令の条文です。", page)
+                self.assertIn('<meta name="description" content="今は効力のない法令の条文。', page)
+        self.assertIn("教育基本法（昭和二十二年法律第二十五号）", re.search("<title>(.*?)</title>", self.law("text", "main", "article", "1"))[1])
+
+    def test_date_page(self):
+        page = self.law("at")
+        self.assertIn(f'data-end="2006-12-22" data-end-text="{self.ENDED}全部改正"', page)
+        self.assertIn(f"<td>{self.ENDED}</td><td>全部改正（", page)
+
+    def test_lists(self):
+        self.assertIn(f"今は効力のない法令: {self.ENDED}全部改正", self.read("laws"))
+        self.assertIn(f"改正0件を記録 · {self.ENDED}全部改正（今は効力なし）", self.read())
+
+    def test_amending_law_page(self):
+        self.assertIn(f'<a href="/base/laws/{OLD_EDUCATION}/">教育基本法（昭和二十二年法律第二十五号）</a>の全部改正 — {self.ENDED}施行',
+                      self.read("laws", NEW_EDUCATION))
+
+    def test_indexed_pages(self):
+        base = f"https://example.org/base/laws/{OLD_EDUCATION}/"
+        self.assertEqual([u for u in self.site.sitemap if u.startswith(base)], [base])
+        self.assertNotIn('content="noindex"', self.law())
+        self.assertIn('content="noindex"', self.law("text", "main", "article", "1"))
+
+    def test_internal_links_resolve(self):
+        self.assertEqual(broken_links(self.out), [])
+
+
+class EndOfLaw(unittest.TestCase):
+    """効力の終了の読み取り。表示を決めていない形では止める（docs/policy.md「効力のない法令」）。"""
+
+    TODAY = dt.date(2026, 12, 30)
+
+    def history(self, kind="repealed", date="2006-12-22", **over):
+        def day(v):
+            return {"state": "date", "precision": "day", "value": v}
+        item = {"id": "i1", "effective": day(date), "verification": {"state": "confirmed"}}
+        return {"record": {"id": "x"}, "termination": [{"type": kind, "relation": "rel"}],
+                "relations": [{"id": "rel", "from": {"id": "y"}, "items": [item]}],
+                "revisions": [{"id": "r1", "status": "active", "effective": day("1947-03-31")}], **over}
+
+    def test_not_ended(self):
+        self.assertIsNone(model.load_end({"revisions": []}, self.TODAY))
+
+    def test_ended(self):
+        for kind, verb in (("repealed", "廃止"), ("totallyRevised", "全部改正")):
+            with self.subTest(kind=kind):
+                end = model.load_end(self.history(kind), self.TODAY)
+                self.assertEqual((end.date, end.verb), ("2006-12-22", verb))
+
+    def test_retracted_item_is_ignored(self):
+        h = self.history()
+        h["relations"][0]["items"].insert(0, {"id": "i0", "effective": {"state": "date", "precision": "day", "value": "1999-01-01"},
+                                              "verification": {"state": "retracted"}})
+        self.assertEqual(model.load_end(h, self.TODAY).date, "2006-12-22")
+
+    def test_unsupported(self):
+        h = self.history()
+        later = {"id": "r2", "status": "active", "effective": {"state": "date", "precision": "day", "value": "2010-01-01"}}
+        undated = self.history()
+        undated["relations"][0]["items"][0]["effective"] = {"state": "unknown", "reason": "不明"}
+        for name, history in (("失効", self.history(termination=[{"type": "expired"}])),
+                              ("二つ", self.history(termination=h["termination"] * 2)),
+                              ("まだ来ていない", self.history(date="2026-12-31")),
+                              ("日が確定しない", undated),
+                              ("後の版", self.history(revisions=h["revisions"] + [later]))):
+            with self.subTest(name), self.assertRaises(model.Unsupported):
+                model.load_end(history, self.TODAY)
+
+
 @pk.needs_validator
 class RubyAndFigureSite(unittest.TestCase):
     """ルビ・図・項の見出しと、`loj-history/v1alpha2`の資料の実体（docs/policy.md「ルビと図」）。

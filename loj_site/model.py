@@ -147,6 +147,41 @@ class Rev:
 
 
 @dataclass
+class End:
+    """効力の終了（履歴マニフェストの`termination`。docs/policy.md「効力のない法令」）。"""
+    date: str                          # 終了した日（YYYY-MM-DD）
+    verb: str                          # 終わり方（「全部改正」「廃止」）
+    relation: dict                     # 根拠とする関係
+
+
+END_VERBS = {"totallyRevised": "全部改正", "repealed": "廃止"}
+
+
+def load_end(history: dict, today: dt.date) -> End | None:
+    """効力の終了。時点は、根拠とする関係の内訳の`effective`から得る（loj-spec HIST-12）。
+
+    表示を決めていない形（失効、まだ来ていない終了、日の確定しない終了、二つ以上の項目、終了より後に施行される版）では止める。
+    黙って除くと、効力のない法令の条文を「今の条文」と示すことになるためである。
+    """
+    entries = history.get("termination") or []
+    if not entries:
+        return None
+    rid = (history.get("record") or {}).get("id", "")
+    if len(entries) > 1 or entries[0].get("type") not in END_VERBS:
+        raise Unsupported(f"効力の終了の表示に対応していない: {rid}: {[e.get('type') for e in entries]}")
+    entry = entries[0]
+    relation = next((r for r in history.get("relations", []) if r["id"] == entry.get("relation")), None)
+    items = [i for i in (relation or {}).get("items", []) if (i.get("verification") or {}).get("state") != "retracted"]
+    date = hi.tp_value(items[0].get("effective")) if len(items) == 1 else None
+    if not date or dt.date.fromisoformat(date) > today:
+        raise Unsupported(f"効力の終了の日が確定していないか、まだ来ていない法令の表示に対応していない: {rid}: {date}")
+    for r in history.get("revisions", []):
+        if r.get("status") == "active" and (hi.tp_value(r.get("effective")) or "") > date:
+            raise Unsupported(f"効力の終了より後に施行される版の表示に対応していない: {rid}: {r['id']}")
+    return End(date, END_VERBS[entry["type"]], relation)
+
+
+@dataclass
 class Law:
     rid: str
     root: str
@@ -160,6 +195,7 @@ class Law:
     commit: str | None
     coverage_date: str | None
     sources: dict
+    end: End | None = None             # 効力の終了。効力のある法令ではNone
     copies: dict[str, tuple[str, int]] = field(default_factory=dict)   # サイトに写しを置いた資料。`{SHA-256: (サイト内のURL, 大きさ)}`
 
     @property
@@ -168,10 +204,20 @@ class Law:
 
     @property
     def current(self) -> Rev | None:
-        """今の条文とする版。収録を確認していない法令ではNone（docs/policy.md「収録を確認していない法令」）。"""
+        """今の条文とする版。収録を確認していない法令と、効力のない法令ではNone（docs/policy.md「収録を確認していない法令」「効力のない法令」）。"""
+        return None if self.end else self.shown
+
+    @property
+    def shown(self) -> Rev | None:
+        """法令ページと条ページに本文を出す版。今の条文か、効力のない法令では最後の条文。収録を確認していない法令ではNone。"""
         if not self.confirmed or not self.latest or not self.latest.has_text:
             return None
         return self.latest
+
+    @property
+    def shown_name(self) -> str:
+        """`shown`の版の条文の呼び方。"""
+        return "最後の条文" if self.end else "今の条文"
 
     @property
     def gap(self) -> Rev | None:
@@ -342,6 +388,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         repo_url=f"https://{location}", commit=(git(repo, "rev-parse", "HEAD") or "").strip() or None,
         coverage_date=coverage_confirmed_on(repo),
         sources={s["id"]: s for s in history.get("sources", [])},
+        end=load_end(history, today),
     )
 
 

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% block title %}{{ law.title }}（{{ rev.when }}）{% endblock %}
-{% block description %}{{ law.title }}（{{ law.number }}）の{{ rev.when }}（{{ rev.name }}）の全文です。{% endblock %}
+{% block description %}{{ law.title }}（{{ law.number }}）の{{ rev.when }}（{{ rev.name }}）の全文です。{% if law.end %}今は効力のない法令です。{% endif %}{% endblock %}
 {% block crumbs %}
 <nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › {{ rev.when }}</nav>
 {% endblock %}
@@ -12,7 +12,12 @@
   <p class="sub">{{ law.number }} · {{ rev.when }}（{{ rev.name }}）</p>
 </header>
 
-{% if rev.undated %}
+{% if law.end %}
+<div class="band diff" role="note"><strong>今は効力のない法令{% if cur and rev.id == cur.id %}の、最後の条文の版{% endif %}です。</strong>{{ m.end_text(law.end, amending_label(law.end.relation), u('laws', law.end.relation['from']['id'])) }}
+  {%- if rev.undated %}この版の施行日は未確認です。
+  {%- elif rev.next %}これは{{ jp(rev.date) }}から{{ jp(rev.next.date) }}の前日までの条文です。{% endif %}
+  {%- if cur and rev.id != cur.id %}<a href="{{ u('laws', law.rid) }}">最後の条文を見る</a>{% endif %}</div>
+{% elif rev.undated %}
 <div class="band diff" role="note"><strong>施行日未確認の版です。</strong>今の条文としては扱っていません。{% if cur %}<a href="{{ u('laws', law.rid) }}">今の条文を見る</a>{% endif %}</div>
 {% elif not law.confirmed and rev.date <= today.isoformat() %}
 {% if law.latest and rev.id == law.latest.id %}
@@ -76,7 +81,7 @@
 <p class="more">この版を作った改正: <a href="{{ u('laws', law.rid, 'amendments', rev.relation['from']['id']) }}">{{ amending_label(rev.relation) }}</a></p>
 {% endif %}
 
-{{ m.share(cfg.abs('laws', law.rid) if cur else None, cfg.abs('laws', law.rid, 'v', rev.id)) }}
+{{ m.share(cfg.abs('laws', law.rid) if cur else None, cfg.abs('laws', law.rid, 'v', rev.id), law.shown_name) }}
 
 <section class="block" id="sources">
   <h2>出典</h2>

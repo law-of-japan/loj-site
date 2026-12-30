@@ -54,7 +54,7 @@
     <li>
       <a class="law-name" href="{{ u('laws', law.rid) }}">{{ law.title }}</a>
       <span class="sub">{{ law.number }}</span>
-      <span class="sub">改正{{ law.revs|selectattr('relation')|list|length }}件を記録</span>
+      <span class="sub">改正{{ law.revs|selectattr('relation')|list|length }}件を記録{% if law.end %} · {{ jp(law.end.date) }}{{ law.end.verb }}（今は効力なし）{% endif %}</span>
     </li>
   {% endfor %}
   </ul>

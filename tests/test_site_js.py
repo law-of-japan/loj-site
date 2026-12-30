@@ -283,9 +283,9 @@ GAP = "2010年（平成22年）1月1日"
 GAP_TABLE = TABLE[:2] + [["2010-01-01", "gggg", "本文のない改正", GAP]] + TABLE[2:]
 
 
-def at_files(after="", table=TABLE):
+def at_files(after="", table=TABLE, end=""):
     body = f"""
-<form class="at-form" data-at data-base="/v/" data-first="{FIRST}">
+<form class="at-form" data-at data-base="/v/" data-first="{FIRST}"{end}>
   <label for="at-date">日付</label>
   <input id="at-date" name="date" type="date" required min="1948-07-20">
   <button class="btn primary" type="submit">この日の条文を見る</button>
@@ -322,6 +322,17 @@ class DateLookup(Browser):
                 out = self.open(at_files(), f"at/?date={q}")
                 self.assertIsNone(self.landed(out))
                 self.assertEqual(result(out), {"msg": "", "input": ""})
+
+    def test_after_the_end_of_the_law(self):
+        """効力が終わった日以後は、最後の版へ移らず、そう示す（docs/policy.md「効力のない法令」）。"""
+        files = at_files(end=' data-end="2024-04-01" data-end-text="2024年（令和6年）4月1日廃止"')
+        self.assertEqual(self.landed(self.open(files, "at/?date=2024-03-31")), "cccc")
+        for date in ("2024-04-01", "2026-12-08"):
+            with self.subTest(date=date):
+                out = self.open(files, f"at/?date={date}")
+                self.assertIsNone(self.landed(out))
+                self.assertEqual(result(out), {"msg": "この日には、この法令の効力はありません（2024年（令和6年）4月1日廃止）。",
+                                               "input": date})
 
     def test_textless_version_is_not_replaced_by_the_one_before(self):
         """本文のない版の施行の期間の日は、手前の版へ移らず、そう示す（docs/policy.md「本文のない版」）。"""

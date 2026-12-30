@@ -11,7 +11,11 @@
   <h2>この法律が改正した法令</h2>
   <ul class="plain">
   {% for law, rev in items %}
+    {% if rev %}
     <li><a href="{{ u('laws', law.rid, 'amendments', rid) }}">{{ law.title }}（{{ law.number }}）の改正</a> — {{ jp(rev.date) }}施行</li>
+    {% else %}
+    <li><a href="{{ u('laws', law.rid) }}">{{ law.title }}（{{ law.number }}）</a>の{{ law.end.verb }} — {{ jp(law.end.date) }}施行</li>
+    {% endif %}
   {% endfor %}
   </ul>
 </section>
