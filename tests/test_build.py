@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import re
@@ -1422,6 +1424,31 @@ class ConstitutionSite(unittest.TestCase):
     def read(self, *parts):
         with open(os.path.join(self.out, "laws", CONSTITUTION, *parts, "index.html"), encoding="utf-8") as f:
             return f.read()
+
+    def test_copies_of_fixed(self):
+        """`fixed`に大きさはないので、写しの大きさを示す。上限に収まらなければ、アーカイブへのリンクに戻す。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path, out = os.path.join(tmp, "a"), os.path.join(tmp, "out")
+            with open(path, "wb") as f:
+                f.write(b"x" * 1_200_000)
+            cfg = b.Config("https://example.org", "/base", "テスト", [CONSTITUTION])
+            for limit, copied in ((sources.MAX_TOTAL, True), (1_000_000, False)):
+                with self.subTest(limit), mock.patch.object(sources, "MAX_TOTAL", limit), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    b.build(ROOT, out, cfg, dt.date(2026, 12, 27), lambda names: dict.fromkeys(names, path))
+                    with open(os.path.join(out, "laws", CONSTITUTION, "v", self.REV, "index.html"), encoding="utf-8") as f:
+                        page = f.read()
+                    link = r'<a href="/base/sources/[0-9a-f]{64}\.jpg">1コマ</a> <span class="loc">（JPEG、1\.2 MB）</span>'
+                    (self.assertRegex if copied else self.assertNotRegex)(page, link)
+                    self.assertEqual(sources.ARCHIVE in page, not copied)
+                    self.assertEqual(broken_links(out), [])
+
+    def test_files_of_fixed(self):
+        """`loj-history/v1alpha1`の`fixed`に並ぶ実体を、版の出典に示す。"""
+        page = self.read("v", self.REV)
+        self.assertRegex(page, re.escape(sources.ARCHIVE) + r'[0-9a-f]{64}\.bin" rel="noopener">1コマ</a> '
+                         r'<span class="loc">（JPEG。ファイル名の末尾は\.bin）</span>')
+        self.assertIn("原典資料の共通アーカイブ", page)
 
     def test_current_revision(self):
         self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
