@@ -1486,6 +1486,49 @@ class EraNameActSite(unittest.TestCase):
             self.assertIn(f"<p>{text}</p>", self.read("text", "main", "paragraph", str(n)))
 
 
+FLAG_AND_ANTHEM = "9j331epxx7"
+HAVE_FLAG_AND_ANTHEM = all(os.path.isdir(os.path.join(ROOT, n)) for n in (FLAG_AND_ANTHEM, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_FLAG_AND_ANTHEM, "国旗及び国歌に関する法律・登録台帳のcheckoutがない")
+class FlagAndAnthemActSite(unittest.TestCase):
+    """国旗及び国歌に関する法律の正本で、ルビ・図・項の見出しのある法令を確かめる。"""
+
+    REV = "q99t5nvf"  # 制定時
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [FLAG_AND_ANTHEM])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 30))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", FLAG_AND_ANTHEM, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_current_revision(self):
+        self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
+        page = self.read()
+        self.assertIn("今の条文", page)
+        self.assertNotIn("今の条文は掲載していない", page)
+
+    def test_ruby_and_captions(self):
+        page = self.read()
+        self.assertIn("旗<ruby>竿<rp>（</rp><rt>ざお</rt><rp>）</rp></ruby>側に", page)
+        self.assertEqual(re.findall(r'<p class="para-caption">([^<]+)</p>', page),
+                         ["（施行期日）", "（商船規則の廃止）", "（日章旗の制式の特例）"])
+
+    def test_figures(self):
+        """日章旗の図と楽譜の位置に案内を出し、版の出典で官報の頁の実体へつなぐ。"""
+        page = self.read("v", self.REV)
+        self.assertEqual(re.findall(r'<p class="figure-note" id="([^"]+)">', page),
+                         ["appendix/annex-1/figure/1", "appendix/annex-2/figure/1"])
+        self.assertRegex(page, re.escape(model.ARTIFACTS) + r"[0-9a-f]{64}\.bin")
+        self.assertEqual(broken_links(self.out), [])
+
+
 @pk.needs_validator
 class RubyAndFigureSite(unittest.TestCase):
     """ルビ・図・項の見出しと、`loj-history/v1alpha2`の資料の実体（docs/policy.md「ルビと図」）。

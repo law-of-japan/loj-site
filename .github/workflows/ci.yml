@@ -72,6 +72,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Act on National Flag and Anthem (9j331epxx7)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/9j331epxx7
+          path: 9j331epxx7
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:
