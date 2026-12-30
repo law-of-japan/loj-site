@@ -307,7 +307,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         rev.base = next((r for r in revs if r.id == hi.based_on_id(rev.data)), None)
         # 本文のない版をまたいで比べない。別の版との差分を、この改正の変化として示さない（docs/policy.md「本文のない版」）
         if rev.comparable:
-            check_comparable(rev.prev, rev)
+            check_comparable(rev)
             rev.changes = rev_changes(rev.base or rev.prev, rev)
             rev.summary = ch.summary_parts(rev.changes)
         note = notes.get((rev.relation or {}).get("id"), {}) or notes.get(rev.id, {})
@@ -335,20 +335,22 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
     )
 
 
-def check_comparable(old: Rev, new: Rev):
-    """新旧対照に出す条に、ルビ・図がないことを確かめる。
+def check_comparable(rev: Rev):
+    """新旧対照と変更の一覧に出す条に、ルビ・図がないことを確かめる。
+
+    新旧対照は列で前の版と、変更の一覧（`rev_changes`）は基礎の版と比べるので、両方の組を見る。
 
     新旧対照は字だけを比べて出すので、ルビ・図があると黙って落ちる（docs/policy.md「ルビと図」）。
     """
-    if not any(n.rubies or n.kind == "figure" for r in (old, new) for d in r.docs for n in d.walk()):
-        return
-    a, b = ({u.id: u.node for u in r.units()} for r in (old, new))
-    for uid in [*b, *(i for i in a if i not in b)]:
-        x, y = a.get(uid), b.get(uid)
-        if x and y and x.content_key() == y.content_key():
-            continue
-        if any(n and n.has_ruby_or_figure for n in (x, y)):
-            raise Unsupported(f"ルビ・図のある条の新旧対照の表示に対応していない: {new.id}: {uid}")
+    new = {u.id: u.node for u in rev.units()}
+    for other in [rev.prev] + ([rev.base] if rev.base and rev.base is not rev.prev else []):
+        old = {u.id: u.node for u in other.units()}
+        for uid in [*new, *(i for i in old if i not in new)]:
+            x, y = old.get(uid), new.get(uid)
+            if x and y and x.content_key() == y.content_key():
+                continue
+            if any(n and n.has_ruby_or_figure for n in (x, y)):
+                raise Unsupported(f"ルビ・図のある条の新旧対照の表示に対応していない: {rev.id}: {uid}")
 
 
 def rev_changes(base: Rev, rev: Rev) -> list[dict]:

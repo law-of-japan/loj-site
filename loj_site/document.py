@@ -236,6 +236,8 @@ def _lines(n: dict) -> dict[int, list[Node]]:
                 placed += 1
             if line.strip():
                 out[i].append(Node("line", "", text=line, rubies=own))
+            elif own:
+                raise Unsupported(f"表示に対応していない構造（空白だけの行のルビ）がある: {n['id']}")
             pos += len(raw)
     if placed != len(rubies):
         raise Unsupported(f"ルビの位置が本文と合わない: {n['id']}")

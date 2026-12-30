@@ -356,6 +356,25 @@ class RubyAndFigureTest(unittest.TestCase):
             ("line", "", [("後の行", "")]), ("line", "", [("また旗", ""), ("竿", "ざお")]),
             ("figure", "appendix/a1/figure/2", [])])
 
+    def test_ruby_on_blank_line(self):
+        node = {"id": "x", "content": [{"text": "　\n文"}], "rubies": [{"offset": 0, "base": "　", "text": "あ"}]}
+        with self.assertRaisesRegex(d.Unsupported, "空白だけの行のルビ"):
+            d._lines(node)
+
+    def test_comparison_with_prev_and_base(self):
+        """列で前の版とも、基礎の版とも比べて、ルビのある条が変わっていれば止める。"""
+        def rev(rid, text):
+            return model.Rev({"id": rid}, {}, [pk.main("## 第一条\n" + pk.PARA.format(1, text))])
+        for prev, base, stops in ((RUBY, RUBY, False), (RUBY, "旗竿", True), ("旗竿", RUBY, True), (RUBY, None, False)):
+            with self.subTest(prev=prev, base=base):
+                new = rev("new", RUBY)
+                new.prev, new.base = rev("prev", prev), rev("base", base) if base else None
+                if stops:
+                    with self.assertRaisesRegex(d.Unsupported, "新旧対照の表示に対応していない: new: main/article/1"):
+                        model.check_comparable(new)
+                else:
+                    model.check_comparable(new)
+
     def test_ruby_in_front_matter(self):
         for name in ("enact-statement", "toc", "preamble"):
             with self.subTest(name):
