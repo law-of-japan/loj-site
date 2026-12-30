@@ -356,6 +356,12 @@ class RubyAndFigureTest(unittest.TestCase):
             ("line", "", [("後の行", "")]), ("line", "", [("また旗", ""), ("竿", "ざお")]),
             ("figure", "appendix/a1/figure/2", [])])
 
+    def test_ruby_in_front_matter(self):
+        for name in ("enact-statement", "toc", "preamble"):
+            with self.subTest(name):
+                doc = pk.main(f"<!-- loj:{name} -->\n{RUBY}\n<!-- loj:end-{name} -->\n" + pk.MAIN)
+                self.assertEqual(doc.children[0].segments(), [("旗", ""), ("竿", "ざお")])
+
     def test_ruby_in_preamble(self):
         doc = pk.main(f"<!-- loj:preamble -->\n前文の一行目\n{RUBY}\n<!-- loj:end-preamble -->\n" + pk.MAIN)
         self.assertEqual([n.segments() for n in doc.children[:2]], [[("前文の一行目", "")], [("旗", ""), ("竿", "ざお")]])

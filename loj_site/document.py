@@ -28,7 +28,7 @@ FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "
 CELL_SEP = " ｜ "            # 表の行を一つの文字列にするときの、列の区切り
 # 種類を限って読む項目と、その種類。ほかの種類に付いていれば、落とさずに止める
 ONLY = {"caption": {"Paragraph"},
-        "rubies": {"Paragraph", "Item", "Cell", "AppendedMaterial", "EnactmentStatement", "TableOfContents", "Preamble"}}
+        "rubies": {"Paragraph", "Item", "Cell", "AppendedMaterial", *FRONT}}
 DELETED = "削除"            # 削除条の本文。仕様（HEAD-04）がこの字に限り、意味ASTは`status`だけで示す
 APPENDIX_HEADING = re.compile(r"^(#{1,6}) (.+)$")   # 附属資料の中の見出し（本文のMarkdownとして残る。HEAD-03）
 
