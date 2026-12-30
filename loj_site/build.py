@@ -237,13 +237,12 @@ def build(root: str, out: str, cfg: Config, today: dt.date, fetch=None):
     notes = os.path.join(root, "loj-notes")
     laws = [model.load_law(root, rid, registry, notes if os.path.isdir(notes) else None, today)
             for rid in cfg.laws]
-    names: dict[str, str] = {}
-    for law in laws:
-        names |= sources.referenced(law.history)
+    referenced = {law.rid: sources.referenced(law.history) for law in laws}
+    names = {sha: name for r in referenced.values() for sha, name in r.items()}
     # 取得できずに止まるときに、前に作った`out`が残るよう、消す前に取得する
-    files = fetch(names) if fetch else {}
+    files = sources.fit(referenced, fetch(names)) if fetch else {}
     for law in laws:
-        law.copies = {sha: f"{cfg.base_path}/sources/{names[sha]}" for sha in files}
+        law.copies = {sha: (f"{cfg.base_path}/sources/{names[sha]}", os.path.getsize(path)) for sha, path in files.items()}
 
     if os.path.isdir(out):
         shutil.rmtree(out)

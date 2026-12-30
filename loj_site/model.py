@@ -154,7 +154,7 @@ class Law:
     commit: str | None
     coverage_date: str | None
     sources: dict
-    copies: dict[str, str] = field(default_factory=dict)   # サイトに写しを置いた資料。`{SHA-256: サイト内のURL}`
+    copies: dict[str, tuple[str, int]] = field(default_factory=dict)   # サイトに写しを置いた資料。`{SHA-256: (サイト内のURL, 大きさ)}`
 
     @property
     def confirmed(self) -> bool:
@@ -216,20 +216,20 @@ class Law:
             out.append({"path": path.rsplit("/", 1)[-1], "url": url, "sha256": sha})
         return out
 
-    def artifact_files(self, src: dict, digests: list[str]) -> list[dict]:
-        """根拠が指す資料の実体（`loj-history/v1alpha2`の`artifacts`。TYPE-02・TYPE-03）。
+    def artifact_files(self, src: dict, digests: list[str] | None) -> list[dict]:
+        """根拠が指す資料の実体（`sources.artifacts`）。
 
         サイトに置いた写しへ、なければ共通アーカイブへのリンクとともに返す（docs/policy.md「出典の資料」）。
         """
         out = []
-        for a in src.get("artifacts") or []:
-            if a["digest"] in digests:
-                sha = a["digest"].removeprefix("sha256:")
-                kind = a["mediaType"].rpartition("/")[2].upper()
-                size = f"、{a['size'] / 1_000_000:.1f} MB" if a.get("size") else ""
-                copy = self.copies.get(sha)
-                out.append({"path": a.get("part") or src.get("title", ""), "url": copy or f"{so.ARCHIVE}{sha}.bin", "sha256": sha,
-                            "note": f"{kind}{size}" + ("" if copy else "。ファイル名の末尾は.bin"), "copied": bool(copy)})
+        for a in so.artifacts(src, digests):
+            sha = a["digest"].removeprefix("sha256:")
+            copy, copy_size = self.copies.get(sha, (None, None))
+            kind = a["mediaType"].rpartition("/")[2].upper()
+            bytes_ = a.get("size") or copy_size
+            size = f"、{bytes_ / 1_000_000:.1f} MB" if bytes_ else ""
+            out.append({"path": a.get("part") or src.get("title", ""), "url": copy or f"{so.ARCHIVE}{sha}.bin", "sha256": sha,
+                        "note": f"{kind}{size}" + ("" if copy else "。ファイル名の末尾は.bin"), "copied": bool(copy)})
         return out
 
     def source_refs(self, refs: list[dict]) -> list[dict]:
@@ -238,7 +238,7 @@ class Law:
         for ref in refs or []:
             src = self.sources.get(ref.get("source"), {})
             out.append({"title": src.get("title", ref.get("source")), "uri": src.get("uri"),
-                        "locator": ref.get("locator", ""), "files": self.fixed_files(src) + self.artifact_files(src, ref.get("artifacts") or []),
+                        "locator": ref.get("locator", ""), "files": self.fixed_files(src) + self.artifact_files(src, ref.get("artifacts")),
                         "kind": src.get("kind")})
         return out
 

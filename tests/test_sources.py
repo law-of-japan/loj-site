@@ -60,9 +60,22 @@ class Fetch(unittest.TestCase):
                 self.assertIn(self.SHA, err.getvalue())
 
     def test_limits(self):
-        for name in ("MAX_FILE", "MAX_TOTAL"):
-            with self.subTest(name), mock.patch.object(s, name, len(self.DATA) - 1), self.assertRaises(s.SourceError):
-                s.fetch([self.SHA], self.dir, self.opener)
+        with mock.patch.object(s, "MAX_FILE", len(self.DATA) - 1), self.assertRaises(s.SourceError):
+            s.fetch([self.SHA], self.dir, self.opener)
+
+    def test_fit(self):
+        """上限に収まらない法令だけを、法令ごとに除く。ほかの法令と同じ資料は一度だけ数える。"""
+        files = {}
+        for sha, size in (("a", 3), ("b", 4), ("c", 5)):
+            files[sha] = os.path.join(self.dir, sha)
+            with open(files[sha], "wb") as f:
+                f.write(b"x" * size)
+        laws = {"big": {"a": "", "b": "", "c": ""}, "small": {"a": ""}, "mid": {"a": "", "b": "", "gone": ""}}
+        for limit, kept in ((12, "abc"), (11, "ab"), (6, "a")):
+            with self.subTest(limit), mock.patch.object(s, "MAX_TOTAL", limit), \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(sorted(s.fit(laws, files)), list(kept))
+                self.assertEqual("big" in err.getvalue(), limit < 12)
 
 
 class Referenced(unittest.TestCase):
@@ -78,6 +91,17 @@ class Referenced(unittest.TestCase):
             "relations": [{"evidence": [{"source": "k", "artifacts": [f"sha256:{jpg}"]}]}],
             "revisions": [{"text": {"sources": [{"source": "k", "artifacts": [f"sha256:{pdf}", f"sha256:{html}"]}]}}]}
         self.assertEqual(s.referenced(history), {pdf: f"{pdf}.pdf", jpg: f"{jpg}.jpg"})
+
+    def test_fixed_of_v1alpha1(self):
+        """`fixed`の文字列に並ぶ実体。根拠は出典だけを指すので、その全部。パスを挙げる古い書き方は対象にしない。"""
+        a, b, c, d = ("a" * 64, "b" * 64, "c" * 64, "d" * 64)
+        history = {
+            "sources": [{"id": "k", "fixed": f"sha256:{a} image/jpeg 1コマ; sha256:{b} application/pdf 36頁（右 上）"},
+                        {"id": "old", "fixed": f"docs/sources/1.jpg SHA-256 {c}"},
+                        {"id": "unused", "fixed": f"sha256:{d} image/jpeg"}],
+            "revisions": [{"text": {"sources": [{"source": "k"}, {"source": "old"}]}}]}
+        self.assertEqual(s.referenced(history), {a: f"{a}.jpg", b: f"{b}.pdf"})
+        self.assertEqual([x["part"] for x in s.artifacts(history["sources"][0], None)], ["1コマ", "36頁（右 上）"])
 
 
 if __name__ == "__main__":

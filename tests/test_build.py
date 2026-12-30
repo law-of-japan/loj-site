@@ -1423,6 +1423,13 @@ class ConstitutionSite(unittest.TestCase):
         with open(os.path.join(self.out, "laws", CONSTITUTION, *parts, "index.html"), encoding="utf-8") as f:
             return f.read()
 
+    def test_files_of_fixed(self):
+        """`loj-history/v1alpha1`の`fixed`に並ぶ実体を、版の出典に示す。"""
+        page = self.read("v", self.REV)
+        self.assertRegex(page, re.escape(sources.ARCHIVE) + r'[0-9a-f]{64}\.bin" rel="noopener">1コマ</a> '
+                         r'<span class="loc">（JPEG。ファイル名の末尾は\.bin）</span>')
+        self.assertIn("原典資料の共通アーカイブ", page)
+
     def test_current_revision(self):
         self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
         page = self.read()
