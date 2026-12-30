@@ -1510,6 +1510,7 @@ class FlagAndAnthemActSite(unittest.TestCase):
 
     def test_current_revision(self):
         self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
+        self.assertEqual(self.laws[0].current.id, self.REV)
         page = self.read()
         self.assertIn("今の条文", page)
         self.assertNotIn("今の条文は掲載していない", page)
