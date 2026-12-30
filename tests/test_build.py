@@ -81,7 +81,7 @@ class HolidaySite(unittest.TestCase):
 
     def test_favicons(self):
         """全ページがファビコンとタッチアイコンを参照し、ファイルがサイトの直下に置かれる。"""
-        for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
+        for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png", "icon-512.png"):
             self.assertTrue(os.path.isfile(os.path.join(self.out, name)))
         links = (
             '<link rel="icon" href="/base/favicon.ico" sizes="32x32">',
@@ -295,9 +295,13 @@ class HolidaySite(unittest.TestCase):
                 self.assertTrue(self.meta(html, "og:title"))
                 canonical = re.search(r'<link rel="canonical" href="([^"]*)">', html).group(1)
                 self.assertEqual(self.meta(html, "og:url"), canonical)
+                self.assertEqual(self.meta(html, "og:image"), "https://example.org/base/icon-512.png")
+                self.assertEqual(self.meta(html, "og:image:width"), "512")
+                self.assertEqual(self.meta(html, "og:image:height"), "512")
+                self.assertTrue(self.meta(html, "og:image:alt"))
                 self.assertEqual(self.meta(html, "twitter:card"), "summary")
-                self.assertIsNone(self.meta(html, "og:image"))
         self.assertIsNone(self.meta(self.read("404.html"), "description"))
+        self.assertIsNone(self.meta(self.read("404.html"), "og:image"))
 
     def test_description_of_unit_is_text(self):
         """条ページの説明は本文の書き出しで、続きがあれば「…」で終える。"""
