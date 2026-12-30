@@ -1487,6 +1487,132 @@ class EraNameActSite(unittest.TestCase):
 
 
 @pk.needs_validator
+class RubyAndFigureSite(unittest.TestCase):
+    """ルビ・図・項の見出しと、`loj-history/v1alpha2`の資料の実体（docs/policy.md「ルビと図」）。
+
+    作った正本で確かめる。版は一つで、別記の図の内容は、出典の`artifacts`にだけある。
+    """
+
+    RID = "18960427-law-89"
+    REV = "7m3x9k2t"
+    SHA = "ab" * 32
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.mkdtemp(prefix="loj-root-")
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        write_fixture(cls.root, cls.RID, f"""schemaVersion: loj-history/v1alpha2
+record:
+  id: {cls.RID}
+  label: 見本法
+sources:
+- id: kanpo
+  kind: promulgation
+  title: 官報 見本
+  fixed:
+    space: loj
+  artifacts:
+  - digest: sha256:{cls.SHA}
+    mediaType: application/pdf
+    size: 16666520
+    part: 25頁
+  - digest: sha256:{"cd" * 32}
+    mediaType: image/jpeg
+    part: 指していない頁
+relations: []
+revisions:
+- id: {cls.REV}
+  label: 制定時
+  origin: enactment
+  effective:
+    state: date
+    precision: day
+    value: '1999-08-13'
+  text:
+    status: complete
+    sources:
+    - source: kanpo
+      locator: 25頁
+      artifacts:
+      - sha256:{cls.SHA}
+  status: active
+coverage:
+  state: confirmed
+""", [cls.REV])
+        vdir = os.path.join(cls.root, cls.RID, "versions", cls.REV)
+        files = {
+            "law.yaml": pk.manifest([("main.md", "main"), ("s.md", "supplement/original"), ("a.md", "appendix/a1")],
+                                    {"original": "附則"}, {"a1": "別記"}, rid=cls.RID, title="見本法"),
+            "main.md": "## 第一条\n" + pk.PARA.format(1, "次の図による。\n<!-- loj:figure number=1 -->"),
+            "s.md": "# 附　則\n<!-- loj:paragraph number=1 caption=present -->\n（特例）\n"
+                    "１　旗<ruby>竿<rt>ざお</rt></ruby>側。\n<!-- loj:end-paragraph -->\n",
+            "a.md": "# 別記\n前の行\n<!-- loj:figure number=1 -->\n後の行\n"}
+        for name, text in files.items():
+            with open(os.path.join(vdir, name), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+        b.build(cls.root, cls.out, b.Config("https://example.org", "/base", "テスト", [cls.RID]), dt.date(2026, 12, 6))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
+        shutil.rmtree(cls.out, ignore_errors=True)
+
+    def read(self, *parts: str) -> str:
+        with open(os.path.join(self.out, "laws", self.RID, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_ruby_and_caption(self):
+        supp = ("text", "supplement", "original", "paragraph", "1")
+        for parts in ((), supp, ("v", self.REV), ("v", self.REV, *supp)):
+            with self.subTest(parts):
+                html = self.read(*parts)
+                self.assertIn('<p class="para-caption">（特例）</p>', html)
+                self.assertIn("<p>１　旗<ruby>竿<rp>（</rp><rt>ざお</rt><rp>）</rp></ruby>側。</p>", html)
+        self.assertIn('<meta name="description" content="（特例）旗竿側。">', self.read(*supp))
+
+    def test_figure(self):
+        """図の位置に、図があることと、その版の出典へのリンクを示す。"""
+        sources = f"/base/laws/{self.RID}/v/{self.REV}/#sources"
+        article = ("text", "main", "article", "1")
+        for parts, href, count in (((), sources, 2), (article, sources, 1), (("v", self.REV), "#sources", 2),
+                                   (("v", self.REV, *article), sources, 1)):
+            with self.subTest(parts):
+                html = self.read(*parts)
+                notes = re.findall(r'<p class="figure-note" id="([^"]+)">.*?<a href="([^"]+)">', html)
+                self.assertEqual([h for _, h in notes], [href] * count)
+                self.assertIn("main/article/1/paragraph/1/figure/1", [i for i, _ in notes])
+        html = self.read("v", self.REV)
+        self.assertLess(html.index("前の行"), html.index('id="appendix/a1/figure/1"'))
+        self.assertLess(html.index('id="appendix/a1/figure/1"'), html.index("後の行"))
+        self.assertIn('id="sources"', html)
+
+    def test_artifacts(self):
+        """本文の出典が指す実体だけを、共通アーカイブへのリンクとともに示す。"""
+        html = self.read("v", self.REV)
+        self.assertIn(f'<a class="ext" href="{model.ARTIFACTS}{self.SHA}.bin" rel="noopener">25頁</a> '
+                      '<span class="loc">（PDF、16.7 MB。ファイル名の末尾は.bin）</span>', html)
+        self.assertIn("原典資料の共通アーカイブ", html)
+        self.assertNotIn("指していない頁", html)
+        self.assertNotIn("一部の画像", html)
+        self.assertNotIn("に固定しています", html)
+
+    def test_both_places_of_sources(self):
+        """共通アーカイブと法令リポジトリの両方にファイルがあれば、両方を案内する。"""
+        old = model.Law.fixed_files
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+                model.Law, "fixed_files", lambda law, src: old(law, src) + [{"path": "a.jpg", "url": "https://example.org/a", "sha256": "0"}]):
+            b.build(self.root, out, b.Config("https://example.org", "", "テスト", [self.RID]), dt.date(2026, 12, 6))
+            with open(os.path.join(out, "laws", self.RID, "v", self.REV, "index.html"), encoding="utf-8") as f:
+                html = f.read()
+        self.assertIn("一部の画像・PDFは", html)
+        self.assertIn("そのほかの画像・PDFは", html)
+        self.assertIn("に固定しています", html)
+
+    def test_no_broken_links(self):
+        self.assertEqual(broken_links(self.out), [])
+
+
+@pk.needs_validator
 class StopBuild(unittest.TestCase):
     """検査に合格しない版・表示できない構造があれば、生成を止め、前に作った`--out`を残す（docs/policy.md）。"""
 
@@ -1524,6 +1650,14 @@ class StopBuild(unittest.TestCase):
 """)
         self.assertIn("表示に対応していない構造（List）", message)
         self.assertIn("a1mend00", message)
+
+    def test_ruby_or_figure_in_comparison(self):
+        """新旧対照に出る条にルビ・図があれば、黙って落とさずに止める。"""
+        for name, text in (("ルビ", "旗<ruby>竿<rt>ざお</rt></ruby>側"), ("図", "次ノ圖ノ如シ\n<!-- loj:figure number=1 -->")):
+            with self.subTest(name):
+                message = self.stop("#### 第三條\n" + pk.PARA.format(1, text))
+                self.assertIn("ルビ・図のある条の新旧対照の表示に対応していない: ", message)
+                self.assertIn("main/article/3", message)
 
 
 if __name__ == "__main__":

@@ -20,10 +20,15 @@ from . import validator
 DIVISION_RANKS = {"Part": 1, "Chapter": 2, "Section": 3, "Subsection": 4, "Division": 5}
 FRONT = ("EnactStatement", "Toc", "Preamble")      # 本則の前に置く、行のまま出す部分
 PREAMBLE = "preamble"      # 前文のノードID（scope以降）
-BLOCKS = {"Paragraph": "paragraph", "Item": "item", "Table": "table", "Row": "row", "Cell": "cell"}
-# 意味ASTのノードの項目のうち、サイトが読むもの。ほかの項目（`caption`・`role`等）は表示に対応していない
-FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "key", "rowspan", "colspan"}
+BLOCKS = {"Paragraph": "paragraph", "Item": "item", "Table": "table", "Row": "row", "Cell": "cell",
+          "Figure": "figure"}
+# 意味ASTのノードの項目のうち、サイトが読むもの。ほかの項目（`role`等）は表示に対応していない
+FIELDS = {"kind", "id", "number", "display", "content", "status", "numbering", "key", "rowspan", "colspan",
+          "caption", "rubies"}
 CELL_SEP = " ｜ "            # 表の行を一つの文字列にするときの、列の区切り
+# 種類を限って読む項目と、その種類。ほかの種類に付いていれば、落とさずに止める
+ONLY = {"caption": {"Paragraph"},
+        "rubies": {"Paragraph", "Item", "Cell", "AppendedMaterial", *FRONT}}
 DELETED = "削除"            # 削除条の本文。仕様（HEAD-04）がこの字に限り、意味ASTは`status`だけで示す
 APPENDIX_HEADING = re.compile(r"^(#{1,6}) (.+)$")   # 附属資料の中の見出し（本文のMarkdownとして残る。HEAD-03）
 
@@ -32,13 +37,24 @@ class Unsupported(Exception):
     """サイトが表示に対応していない構造がある。"""
 
 
+@dataclass(frozen=True)
+class Ruby:
+    """ルビ（loj-spec RUBY-02）。`offset`は、持ち主の`Node.text`の中の親字の始まり（コードポイント単位）。"""
+
+    offset: int
+    base: str                         # 親字
+    text: str
+
+
 @dataclass
 class Node:
-    kind: str                         # article / paragraph / item / table / row / cell / heading / line
+    kind: str                         # article / paragraph / item / table / row / cell / figure / heading / line
     id: str                           # scope以降のノードID（例: main/article/2/paragraph/1）
     number: str = ""
     title: str = ""                   # 条・見出しの見出し文
-    text: str = ""                    # 項・号・セル・行の文（本文のまま）
+    text: str = ""                    # 項・号・セル・行の文（本文のまま。ルビは親字だけ。項の見出しは`caption`に分ける）
+    caption: str = ""                 # 項の見出し（例: （施行期日）。PARA-02）
+    rubies: list[Ruby] = field(default_factory=list)   # `text`の字に付くルビ（出現の順）
     children: list["Node"] = field(default_factory=list)
     level: int = 0                    # 分類でない見出しの段（附則・附属資料の見出しは1）。見た目だけに使う
     rank: int = 0                     # 分類の見出しのrank（編=1〜目=5。HEAD-02）。分類でない見出しは0
@@ -75,6 +91,22 @@ class Node:
             previous = c
         return out
 
+    def segments(self) -> list[tuple[str, str]]:
+        """`text`を、(字列, その字列に付くルビ)に分ける。ルビのない所は空文字列とする。"""
+        out, pos = [], 0
+        for r in self.rubies:
+            if r.offset > pos:
+                out.append((self.text[pos:r.offset], ""))
+            pos = r.offset + len(r.base)
+            out.append((self.text[r.offset:pos], r.text))
+        if pos < len(self.text):
+            out.append((self.text[pos:], ""))
+        return out
+
+    @property
+    def has_ruby_or_figure(self) -> bool:
+        return any(n.rubies or n.kind == "figure" for n in self.walk())
+
     def walk(self):
         yield self
         for c in self.children:
@@ -85,6 +117,8 @@ class Node:
         if self.kind == "row":
             return CELL_SEP.join(c.text for c in self.row_cells())
         parts = [self.title] if self.kind in ("article", "heading") and self.title else []
+        if self.caption:
+            parts.append(self.caption)
         if self.text:
             parts.append(self.text)
         for c in self.children:
@@ -94,8 +128,9 @@ class Node:
         return "\n".join(parts)
 
     def content_key(self) -> tuple:
-        """条の中身が同じかを比べる値。平文に、セルごとの結合を添える（平文だけでは、結合の違いが分からない）。"""
-        return self.plain(), tuple((n.rowspan, n.colspan) for n in self.walk() if n.kind == "cell")
+        """条の中身が同じかを比べる値。平文に、セルごとの結合と、ルビ・図の位置を添える（平文だけでは、違いが分からない）。"""
+        return (self.plain(), tuple((n.rowspan, n.colspan) for n in self.walk() if n.kind == "cell"),
+                tuple((n.id, tuple(n.rubies)) for n in self.walk() if n.rubies or n.kind == "figure"))
 
 
 @dataclass
@@ -177,13 +212,49 @@ class Document:
         return out
 
 
-def _lines(text: str) -> list[str]:
-    """空でない行。行の中の字は変えない。"""
-    return [line for line in text.splitlines() if line.strip()]
+def _lines(n: dict) -> dict[int, list[Node]]:
+    """ノード自身の本文を、`content`の中の位置ごとに、空でない行（`line`のノード）の列にする。行の中の字は変えない。
+
+    `rubies`の`offset`は、自身の本文を出現の順につないだ文字列での位置（RUBY-02）なので、行の中の位置に直す。
+    """
+    rubies = n.get("rubies") or []
+    out: dict[int, list[Node]] = {}
+    pos = placed = 0
+    for i, c in enumerate(n["content"]):
+        if "kind" in c:
+            continue
+        out[i] = []
+        for raw in c["text"].splitlines(keepends=True):
+            line = raw.splitlines()[0]
+            own = []
+            while placed < len(rubies) and rubies[placed]["offset"] < pos + len(raw):
+                r = rubies[placed]
+                at = r["offset"] - pos
+                if at < 0 or line[at:at + len(r["base"])] != r["base"]:
+                    raise Unsupported(f"ルビの位置が本文と合わない: {n['id']}")
+                own.append(Ruby(at, r["base"], r["text"]))
+                placed += 1
+            if line.strip():
+                out[i].append(Node("line", "", text=line, rubies=own))
+            elif own:
+                raise Unsupported(f"表示に対応していない構造（空白だけの行のルビ）がある: {n['id']}")
+            pos += len(raw)
+    if placed != len(rubies):
+        raise Unsupported(f"ルビの位置が本文と合わない: {n['id']}")
+    return out
+
+
+def _append(node: Node, lines: list[Node]):
+    """行を改行でつないで、ノードの文に加える。"""
+    for i, line in enumerate(lines):
+        if i:
+            node.text += "\n"
+        node.rubies += [Ruby(len(node.text) + r.offset, r.base, r.text) for r in line.rubies]
+        node.text += line.text
 
 
 def _check(n: dict):
-    extra = set(n) - FIELDS
+    extra = set(n) - FIELDS | {k for k, kinds in ONLY.items() if n.get(k) and n["kind"] not in kinds}
     if extra:
         raise Unsupported(f"表示に対応していない項目（{'・'.join(sorted(extra))}）がある: {n['id']}")
 
@@ -242,36 +313,44 @@ class _Reader:
         self.doc.children.append(node)
 
     def block(self, n: dict) -> Node:
-        """項・号・表・行・セル。"""
+        """項・号・表・行・セル・図。"""
         if n["kind"] not in BLOCKS:
             raise Unsupported(f"表示に対応していない構造（{n['kind']}）がある: {n['id']}")
         _check(n)
         node = Node(BLOCKS[n["kind"]], self.id(n), number=n.get("key") or n["number"],
                     rowspan=n.get("rowspan", 1), colspan=n.get("colspan", 1))
-        for c in n["content"]:
+        lines = _lines(n)
+        if n.get("caption"):
+            # 見出しの行は、項の本文の最初の空でない行として`text`にも残る（PARA-02）。二度出さないよう分ける
+            first = next((v for v in lines.values() if v), [])
+            if not first or first[0].text != n["caption"] or first[0].rubies:
+                raise Unsupported(f"項の見出しが本文の最初の行と合わない: {n['id']}")
+            node.caption = first.pop(0).text
+        for i, c in enumerate(n["content"]):
             if "kind" in c:
                 node.children.append(self.block(c))
                 continue
             # 項・号・セルの中の改行は、原典で行を分けた本文の改行（loj-spec MD-04）なので、つながずに残す
-            text = "\n".join(_lines(c["text"]))
-            if text and node.children:
+            if lines[i] and node.children:
                 # 文と子の順を保てない（`Node.text`は子より前に出る）
-                raise Unsupported(f"表示に対応していない構造（号・表の後に続く本文）がある: {n['id']}")
-            node.text += text
+                raise Unsupported(f"表示に対応していない構造（号・表・図の後に続く本文）がある: {n['id']}")
+            _append(node, lines[i])
         if node.kind == "table":
             _place(node)
         return node
 
     def appendix(self, n: dict):
-        """附属資料。構造を記録した表と、行のままの本文を、出現の順に並べる。"""
-        for c in n["content"]:
+        """附属資料。構造を記録した表・図と、行のままの本文を、出現の順に並べる。"""
+        lines = _lines(n)
+        for i, c in enumerate(n["content"]):
             if "kind" in c:
                 self.doc.children.append(self.block(c))
                 continue
-            for line in _lines(c["text"]):
-                h = APPENDIX_HEADING.match(line)
-                self.doc.children.append(Node("heading", "", title=h.group(2), level=len(h.group(1))) if h
-                                         else Node("line", "", text=line))
+            for line in lines[i]:
+                h = APPENDIX_HEADING.match(line.text)
+                if h and line.rubies:
+                    raise Unsupported(f"表示に対応していない構造（見出しの中のルビ）がある: {n['id']}")
+                self.doc.children.append(Node("heading", "", title=h.group(2), level=len(h.group(1))) if h else line)
 
 
 def from_ast(ast: dict, titles: dict[str, str] | None = None) -> list[Document]:
@@ -292,7 +371,7 @@ def from_ast(ast: dict, titles: dict[str, str] | None = None) -> list[Document]:
             for c in n["content"]:
                 if "text" not in c:
                     raise Unsupported(f"表示に対応していない構造（{c['kind']}）がある: {n['id']}")
-                front += [Node("line", "", text=line) for line in _lines(c["text"])]
+            front += [line for lines in _lines(n).values() for line in lines]
             if kind == "Preamble":
                 # 目次から飛べるように、前文の最初の行にノードIDを付ける
                 first = next(iter(front[start:]), None)

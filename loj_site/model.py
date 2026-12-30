@@ -16,9 +16,10 @@ import yaml
 from . import changes as ch
 from . import dates
 from . import history as hi
-from .document import CELL_SEP, Document, Node, read_version, same_row, unit_label
+from .document import CELL_SEP, Document, Node, Unsupported, read_version, same_row, unit_label
 
 EGOV_LAW = "https://laws.e-gov.go.jp/law/"      # 後に法令IDを付けると、今の条文のページになる
+ARTIFACTS = "https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts/"   # 原典資料の共通アーカイブ
 FIXED = re.compile(r"(\S+)\s+SHA-256\s+([0-9a-f]{64})")
 
 
@@ -207,10 +208,24 @@ class Law:
 
     def fixed_files(self, src: dict) -> list[dict]:
         out = []
-        for path, sha in FIXED.findall(src.get("fixed") or ""):
+        fixed = src.get("fixed")            # `loj-history/v1alpha2`では、文字列でなくLoJ内の資料への固定参照
+        for path, sha in FIXED.findall(fixed if isinstance(fixed, str) else ""):
             url = path if path.startswith("http") else (
                 f"{self.repo_url}/blob/{self.commit}/{path}" if self.commit else f"{self.repo_url}/blob/main/{path}")
             out.append({"path": path.rsplit("/", 1)[-1], "url": url, "sha256": sha})
+        return out
+
+    @staticmethod
+    def artifact_files(src: dict, digests: list[str]) -> list[dict]:
+        """根拠が指す資料の実体（`loj-history/v1alpha2`の`artifacts`。TYPE-02・TYPE-03）。共通アーカイブへのリンクとともに返す。"""
+        out = []
+        for a in src.get("artifacts") or []:
+            if a["digest"] in digests:
+                sha = a["digest"].removeprefix("sha256:")
+                kind = a["mediaType"].rpartition("/")[2].upper()
+                size = f"、{a['size'] / 1_000_000:.1f} MB" if a.get("size") else ""
+                out.append({"path": a.get("part") or src.get("title", ""), "url": f"{ARTIFACTS}{sha}.bin", "sha256": sha,
+                            "note": f"{kind}{size}。ファイル名の末尾は.bin"})
         return out
 
     def source_refs(self, refs: list[dict]) -> list[dict]:
@@ -219,7 +234,8 @@ class Law:
         for ref in refs or []:
             src = self.sources.get(ref.get("source"), {})
             out.append({"title": src.get("title", ref.get("source")), "uri": src.get("uri"),
-                        "locator": ref.get("locator", ""), "files": self.fixed_files(src), "kind": src.get("kind")})
+                        "locator": ref.get("locator", ""), "files": self.fixed_files(src) + self.artifact_files(src, ref.get("artifacts") or []),
+                        "kind": src.get("kind")})
         return out
 
 
@@ -291,6 +307,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         rev.base = next((r for r in revs if r.id == hi.based_on_id(rev.data)), None)
         # 本文のない版をまたいで比べない。別の版との差分を、この改正の変化として示さない（docs/policy.md「本文のない版」）
         if rev.comparable:
+            check_comparable(rev)
             rev.changes = rev_changes(rev.base or rev.prev, rev)
             rev.summary = ch.summary_parts(rev.changes)
         note = notes.get((rev.relation or {}).get("id"), {}) or notes.get(rev.id, {})
@@ -316,6 +333,24 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         coverage_date=coverage_confirmed_on(repo),
         sources={s["id"]: s for s in history.get("sources", [])},
     )
+
+
+def check_comparable(rev: Rev):
+    """新旧対照と変更の一覧に出す条に、ルビ・図がないことを確かめる。
+
+    新旧対照は列で前の版と、変更の一覧（`rev_changes`）は基礎の版と比べるので、両方の組を見る。
+
+    新旧対照は字だけを比べて出すので、ルビ・図があると黙って落ちる（docs/policy.md「ルビと図」）。
+    """
+    new = {u.id: u.node for u in rev.units()}
+    for other in [rev.prev] + ([rev.base] if rev.base and rev.base is not rev.prev else []):
+        old = {u.id: u.node for u in other.units()}
+        for uid in [*new, *(i for i in old if i not in new)]:
+            x, y = old.get(uid), new.get(uid)
+            if x and y and x.content_key() == y.content_key():
+                continue
+            if any(n and n.has_ruby_or_figure for n in (x, y)):
+                raise Unsupported(f"ルビ・図のある条の新旧対照の表示に対応していない: {rev.id}: {uid}")
 
 
 def rev_changes(base: Rev, rev: Rev) -> list[dict]:
@@ -379,6 +414,8 @@ def blocks(node: Node) -> list[tuple[str, str, str, Node]]:
     out = []
     if node.kind == "article":
         out.append((node.id, "title", node.title, node))
+    if node.caption:
+        out.append((node.id + "#caption", "caption", node.caption, node))
     if node.kind in ("paragraph", "item", "line") and node.text:      # 行は、条の中では削除条の「削除」だけ
         out.append((node.id, node.kind, node.text, node))
     if node.kind == "row":
@@ -555,31 +592,30 @@ def _cut(t: str, limit: int, more: bool = False) -> str:
     return t[:end] + "…"
 
 
-def _texts(node: Node) -> list[str]:
-    return [_one_line(n.text) for n in node.walk() if n.kind in ("paragraph", "item") and n.text]
+def _lead(node: Node) -> str:
+    """書き出しの先頭に置く文。項の番号を除き、項の見出しがあれば前に付ける。"""
+    return node.caption + re.sub(r"^[０-９0-9]+　", "", _one_line(node.text))
 
 
 def preview(node: Node, limit: int = 48) -> str:
     """目次に添える書き出し（本文の先頭）。"""
-    for t in ([_one_line(node.text)] if node.kind == "line" else _texts(node)[:1]):
-        return _cut(re.sub(r"^[０-９0-9]+　", "", t), limit)
-    return ""
+    first = node if node.kind == "line" else next((n for n in node.walk() if n.kind in ("paragraph", "item") and n.text), None)
+    return _cut(_lead(first), limit) if first else ""
 
 
 def excerpt(node: Node, limit: int = 100) -> str:
     """ページの説明（meta description・OGP）に使う本文の書き出し。項・号の文を順に空白でつなぎ、
-    `limit`字で切る。項・号の外の文（表等）に当たったら、途中が抜けて前後が続いて見えないよう、そこで切って
+    `limit`字で切る。項・号の外の文（表・図等）に当たったら、途中が抜けて前後が続いて見えないよう、そこで切って
     「…」を付ける。"""
     texts: list[str] = []
     more = False
     for n in node.walk():
         if n is node or n.kind in ("article", "paragraph", "item"):
             if n.kind in ("paragraph", "item") and n.text:
-                texts.append(_one_line(n.text))
-        elif n.text or n.children:
+                texts.append(n.caption + _one_line(n.text) if texts else _lead(n))
+        elif n.text or n.children or n.kind == "figure":
             more = True
             break
     if not texts:
         return ""
-    texts[0] = re.sub(r"^[０-９0-9]+　", "", texts[0])
     return _cut(" ".join(texts), limit, more=more)

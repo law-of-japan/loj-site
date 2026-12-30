@@ -1,8 +1,8 @@
 {
-  "version": "0.1.2",
+  "version": "0.2.2",
   "sha256": {
-    "x86_64-unknown-linux-musl": "094beee99824404361716c323dfa522afab840dab34747866e369bf13ae371dd",
-    "x86_64-pc-windows-msvc": "c417f5e01df7d4a424a2244e8a5eef580594cbac76c658b73c1ce652f9799388",
-    "aarch64-apple-darwin": "57553e7db2de9f1f4e288d81caea8f5738d9fc38db48e1a2adac4a679c3e63f9"
+    "x86_64-unknown-linux-musl": "b19bdad9827d1a2b312736b3326829ed69a54757f2f31e8e8f520e28d1b08208",
+    "x86_64-pc-windows-msvc": "762ee4459a1205b796d19319621ea16a4225dabc3a01469d6b40a25c1798eccb",
+    "aarch64-apple-darwin": "6ee922b0a2781c4e9dd8ce6bcfdba3bb68e7f3a386f91d3fcc05c192e3f66472"
   }
 }
