@@ -1530,6 +1530,46 @@ class FlagAndAnthemActSite(unittest.TestCase):
         self.assertEqual(broken_links(self.out), [])
 
 
+ACCESSION_HOLIDAY = "5gy7yv1btg"
+HAVE_ACCESSION_HOLIDAY = all(os.path.isdir(os.path.join(ROOT, n)) for n in (ACCESSION_HOLIDAY, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_ACCESSION_HOLIDAY, "即位の日等を休日とする法律・登録台帳のcheckoutがない")
+class AccessionHolidayActSite(unittest.TestCase):
+    """即位の日等を休日とする法律の正本で、本則が番号のない一項だけで、制定時の版に適用の条件がある法令を確かめる。"""
+
+    REV = "k29sp5s6"  # 制定時
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [ACCESSION_HOLIDAY])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 30))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", ACCESSION_HOLIDAY, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_current_revision(self):
+        self.assertEqual([r.id for r in self.laws[0].revs], [self.REV])
+        self.assertEqual(self.laws[0].current.id, self.REV)
+        page = self.read()
+        self.assertIn("今の条文", page)
+        self.assertNotIn("今の条文は掲載していない", page)
+        self.assertIn("天皇の即位の日及び即位礼正殿の儀の行われる日は、休日とする。", page)
+
+    def test_conditions(self):
+        """附則第一条の適用の条件を、法令ページから版ページの原文へつなぐ。"""
+        self.assertIn(f'href="/base/laws/{ACCESSION_HOLIDAY}/v/{self.REV}/#conditions"', self.read())
+        page = self.read("v", self.REV)
+        section = page[page.index('id="conditions"'):]
+        self.assertNotIn("対象:", section)  # 対象の字句は条件の原文に含まれるので、二度言わない
+        self.assertIn("第二条の規定による天皇の即位に関して適用する。</blockquote>", section)
+        self.assertEqual(broken_links(self.out), [])
+
+
 @pk.needs_validator
 class RubyAndFigureSite(unittest.TestCase):
     """ルビ・図・項の見出しと、`loj-history/v1alpha2`の資料の実体（docs/policy.md「ルビと図」）。
