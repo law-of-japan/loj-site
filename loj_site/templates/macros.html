@@ -117,6 +117,10 @@
 {% endmacro %}
 
 {# 適用の条件がある版の知らせ。版の全体が条件付きと読める文にしない。条件の原文は版ページの`#conditions`に出す（docs/policy.md「適用の条件がある版」） #}
+{# 効力が終わったことの一文（docs/policy.md「効力のない法令」）。`law_url`は、終わらせた法律のページのURL #}
+{% macro end_text(end, label, law_url) %}
+{{ jp(end.date) }}施行の<a href="{{ law_url }}">{{ label }}</a>で、{{ {'全部改正': '全部が改正されました', '廃止': '廃止されました'}[end.verb] }}。
+{%- endmacro %}
 {% macro conditions_notice(rev, version_url) %}
 {% if rev.conditions %}
 <div class="notice" role="note"><strong class="notice-head">場合によって、適用に特別の定めがあります</strong><a href="{{ version_url }}#conditions">定めの原文を見る</a></div>
@@ -140,9 +144,9 @@
 {% endmacro %}
 
 {# `current_url`は、今の条文に当たるページがないときは`None`にし、ボタンを出さない。 #}
-{% macro share(current_url, fixed_url) %}
+{% macro share(current_url, fixed_url, current_name="今の条文") %}
 <div class="share" data-share>
-  {% if current_url %}<button type="button" class="btn" data-copy="{{ current_url }}">今の条文のリンクをコピー</button>{% endif %}
+  {% if current_url %}<button type="button" class="btn" data-copy="{{ current_url }}">{{ current_name }}のリンクをコピー</button>{% endif %}
   {% if fixed_url %}<button type="button" class="btn" data-copy="{{ fixed_url }}">この版に固定したリンクをコピー</button>{% endif %}
   <span class="copied" role="status" aria-live="polite"></span>
 </div>

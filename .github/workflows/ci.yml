@@ -90,6 +90,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Basic Act on Education of 1947 (kfyevv8xbz)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/kfyevv8xbz
+          path: kfyevv8xbz
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:

@@ -135,13 +135,18 @@
 
   // 日付で引く: その日に施行されていた版（施行日がその日以前で最後の版）へ移る。
   // その版の本文を収録していなければ（表の4つ目が施行日）、手前の版へ移らず、そう示す（docs/policy.md「本文のない版」）。
-  // 文に出す日付は、ほかのページと同じ形（西暦に和暦を添える）のものを生成のときに埋め込む（data-first、表の4つ目）
+  // 文に出す日付は、ほかのページと同じ形（西暦に和暦を添える）のものを生成のときに埋め込む（data-first、data-end-text、表の4つ目）。
+  // 効力が終わった日（data-end）以後は、最後の版へ移らず、効力がないことを示す（docs/policy.md「効力のない法令」）
   const form = document.querySelector("[data-at]");
   if (form) {
     const table = JSON.parse(document.getElementById("at-table").textContent);
     const input = form.querySelector("input");
     const msg = form.querySelector(".at-msg");
     const go = (date, replace = false) => {
+      if (form.dataset.end && date >= form.dataset.end) {
+        msg.textContent = "この日には、この法令の効力はありません（" + form.dataset.endText + "）。";
+        return false;
+      }
       let found = null, gap = null;
       for (const [d, id, , absent] of table) if (d <= date) { found = id; gap = absent || null; }
       if (!found) {

@@ -121,7 +121,8 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
     idx = law.confirmed and bool(law.revs)
     # 法令ページは、今日の版の本文がないときも載せない。改正ページは記録を出すので載せる（docs/policy.md「本文のない版」）
     idx_law = idx and not law.gap
-    cur = law.current
+    # 効力のない法令では、最後の条文の版（docs/policy.md「効力のない法令」）
+    cur = law.shown
     amendments = [r for r in law.revs if r.relation]
     url = site.cfg.url
     ctx = dict(law=law, cur=cur, registry=registry, amending_label=lambda r: model.amending_label(r, registry),
@@ -138,12 +139,12 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
               recent=revs[:cut], older=revs[cut:],
               full=bool(cur) and sum(len(u.node.plain()) for u in cur.units()) < FULL_TEXT_LIMIT)
 
-    # 条ページ（今の版）
+    # 条ページ（今の版）。効力のない法令では最後の条文で、検索エンジンに載せない（docs/policy.md「検索エンジン」）
     if cur:
         units = cur.units()
         for i, unit in enumerate(units):
             hist = model.unit_history(law, unit.id)
-            site.page("unit.html", base + ["text", unit.id], idx, **ctx, pending=pending, rev=cur, unit=unit, fixed=False,
+            site.page("unit.html", base + ["text", unit.id], idx and not law.end, **ctx, pending=pending, rev=cur, unit=unit, fixed=False,
                       prev_unit=units[i - 1] if i else None, next_unit=units[i + 1] if i + 1 < len(units) else None,
                       history=hist, here_id=model.here_in(hist, cur))
 
@@ -182,9 +183,11 @@ def build_law(site: Site, law: model.Law, registry: dict[str, dict]):
 
 
 def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, dict]):
-    """改正法自身のページ: この法律が改めた法令の一覧。"""
+    """改正法自身のページ: この法律が改めた法令の一覧。全部改正・廃止で効力を終わらせた法令も並べる。"""
     by: dict[str, list] = {}
     for law in laws:
+        if law.end:         # 版を作らない改正なので、版の代わりに`None`とする
+            by.setdefault(law.end.relation["from"]["id"], []).append((law, None))
         for rev in law.revs:
             if rev.relation:
                 by.setdefault(rev.relation["from"]["id"], []).append((law, rev))
@@ -193,7 +196,7 @@ def build_amending_laws(site: Site, laws: list[model.Law], registry: dict[str, d
             continue
         site.page("amending.html", ["laws", rid], all(l.confirmed for l, _ in items),
                   rid=rid, record=registry.get(rid, {}), items=items,
-                  label=model.amending_label(items[0][1].relation, registry))
+                  label=model.amending_label((items[0][1] or items[0][0].end).relation, registry))
 
 
 def sample_source(laws: list[model.Law], sample: dict | None) -> dict | None:
@@ -292,7 +295,7 @@ def main(argv=None):
         # 正本を読む所か、出典の資料を取得する所で止まるので、前に作った`--out`は残る（docs/policy.md「検査と、表示できない構造」）
         raise SystemExit(f"サイトを作らずに止めた: {e}") from e
     for law in laws:
-        print(f"{law.rid}: {len(law.revs)}版、今の版 {law.current.id if law.current else '-'}", file=sys.stderr)
+        print(f"{law.rid}: {len(law.revs)}版、今の版 {law.current.id if law.current else '-'}{'（効力なし）' if law.end else ''}", file=sys.stderr)
     print(f"{len(site.sitemap)}ページを検索エンジン向けに出した → {a.out}", file=sys.stderr)
 
 
