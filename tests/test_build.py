@@ -19,7 +19,7 @@ from unittest import mock
 import packages as pk
 
 from loj_site import build as b
-from loj_site import dates, model
+from loj_site import dates, model, sources
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("LOJ_ROOT", os.path.join(HERE, "..", ".."))
@@ -1526,7 +1526,7 @@ class FlagAndAnthemActSite(unittest.TestCase):
         page = self.read("v", self.REV)
         self.assertEqual(re.findall(r'<p class="figure-note" id="([^"]+)">', page),
                          ["appendix/annex-1/figure/1", "appendix/annex-2/figure/1"])
-        self.assertRegex(page, re.escape(model.ARTIFACTS) + r"[0-9a-f]{64}\.bin")
+        self.assertRegex(page, re.escape(sources.ARCHIVE) + r"[0-9a-f]{64}\.bin")
         self.assertEqual(broken_links(self.out), [])
 
 
@@ -1633,12 +1633,48 @@ coverage:
     def test_artifacts(self):
         """本文の出典が指す実体だけを、共通アーカイブへのリンクとともに示す。"""
         html = self.read("v", self.REV)
-        self.assertIn(f'<a class="ext" href="{model.ARTIFACTS}{self.SHA}.bin" rel="noopener">25頁</a> '
+        self.assertIn(f'<a class="ext" href="{sources.ARCHIVE}{self.SHA}.bin" rel="noopener">25頁</a> '
                       '<span class="loc">（PDF、16.7 MB。ファイル名の末尾は.bin）</span>', html)
         self.assertIn("原典資料の共通アーカイブ", html)
         self.assertNotIn("指していない頁", html)
         self.assertNotIn("一部の画像", html)
         self.assertNotIn("に固定しています", html)
+
+    def test_copies(self):
+        """取得した資料は、媒体に合う拡張子でサイトに置き、そこへリンクする。"""
+        asked = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path, out = os.path.join(tmp, "a"), os.path.join(tmp, "out")
+            with open(path, "wb") as f:
+                f.write(b"%PDF-")
+
+            def fetch(names):
+                asked.extend(names)
+                return {self.SHA: path}
+
+            b.build(self.root, out, b.Config("https://example.org", "/base", "テスト", [self.RID]), dt.date(2026, 12, 6), fetch)
+            with open(os.path.join(out, "laws", self.RID, "v", self.REV, "index.html"), encoding="utf-8") as f:
+                html = f.read()
+            with open(os.path.join(out, "sources", f"{self.SHA}.pdf"), "rb") as f:
+                self.assertEqual(f.read(), b"%PDF-")
+            with open(os.path.join(out, "robots.txt"), encoding="utf-8") as f:
+                self.assertIn("Disallow: /base/sources/\n", f.read())
+            self.assertEqual(broken_links(out), [])
+        self.assertEqual(asked, [self.SHA])             # 根拠が指していない頁は取得しない
+        self.assertIn(f'<a href="/base/sources/{self.SHA}.pdf">25頁</a> <span class="loc">（PDF、16.7 MB）</span>', html)
+        self.assertIn("にあります。リンク先は、ブラウザで開けるように、このサイトに置いた写しです。SHA-256で", html)
+        self.assertNotIn(".bin", html)
+
+    def test_stop_keeps_previous_site(self):
+        """資料を信用できずに止まるときは、前に作ったサイトを残す。"""
+        def fetch(names):
+            raise sources.SourceError("x")
+
+        with tempfile.TemporaryDirectory() as out:
+            open(os.path.join(out, "old"), "w").close()
+            with self.assertRaises(sources.SourceError):
+                b.build(self.root, out, b.Config("https://example.org", "", "テスト", [self.RID]), dt.date(2026, 12, 6), fetch)
+            self.assertEqual(os.listdir(out), ["old"])
 
     def test_both_places_of_sources(self):
         """共通アーカイブと法令リポジトリの両方にファイルがあれば、両方を案内する。"""
