@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import difflib
+import functools
 import os
 import re
 import subprocess
@@ -134,10 +135,15 @@ class Rev:
         return [(name, units) for name, units in groups if units]
 
     def unit(self, uid: str) -> Unit | None:
+        return self._units_by_id.get(uid)
+
+    @functools.cached_property
+    def _units_by_id(self) -> dict[str, Unit]:
+        """条の変遷では、各版の各条から全版の同じ番号の条を引く。引くたびに版の全体をたどらないよう、一度だけ作る。"""
+        out: dict[str, Unit] = {}
         for u in self.units():
-            if u.id == uid:
-                return u
-        return None
+            out.setdefault(u.id, u)
+        return out
 
 
 @dataclass
