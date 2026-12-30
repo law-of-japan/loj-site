@@ -81,6 +81,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Act on Holidays for the Accession to the Throne (5gy7yv1btg)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/5gy7yv1btg
+          path: 5gy7yv1btg
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:
