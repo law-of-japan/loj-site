@@ -16,10 +16,10 @@ import yaml
 from . import changes as ch
 from . import dates
 from . import history as hi
+from . import sources as so
 from .document import CELL_SEP, Document, Node, Unsupported, read_version, same_row, unit_label
 
 EGOV_LAW = "https://laws.e-gov.go.jp/law/"      # 後に法令IDを付けると、今の条文のページになる
-ARTIFACTS = "https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts/"   # 原典資料の共通アーカイブ
 FIXED = re.compile(r"(\S+)\s+SHA-256\s+([0-9a-f]{64})")
 
 
@@ -154,6 +154,7 @@ class Law:
     commit: str | None
     coverage_date: str | None
     sources: dict
+    copies: dict[str, str] = field(default_factory=dict)   # サイトに写しを置いた資料。`{SHA-256: サイト内のURL}`
 
     @property
     def confirmed(self) -> bool:
@@ -215,17 +216,20 @@ class Law:
             out.append({"path": path.rsplit("/", 1)[-1], "url": url, "sha256": sha})
         return out
 
-    @staticmethod
-    def artifact_files(src: dict, digests: list[str]) -> list[dict]:
-        """根拠が指す資料の実体（`loj-history/v1alpha2`の`artifacts`。TYPE-02・TYPE-03）。共通アーカイブへのリンクとともに返す。"""
+    def artifact_files(self, src: dict, digests: list[str]) -> list[dict]:
+        """根拠が指す資料の実体（`loj-history/v1alpha2`の`artifacts`。TYPE-02・TYPE-03）。
+
+        サイトに置いた写しへ、なければ共通アーカイブへのリンクとともに返す（docs/policy.md「出典の資料」）。
+        """
         out = []
         for a in src.get("artifacts") or []:
             if a["digest"] in digests:
                 sha = a["digest"].removeprefix("sha256:")
                 kind = a["mediaType"].rpartition("/")[2].upper()
                 size = f"、{a['size'] / 1_000_000:.1f} MB" if a.get("size") else ""
-                out.append({"path": a.get("part") or src.get("title", ""), "url": f"{ARTIFACTS}{sha}.bin", "sha256": sha,
-                            "note": f"{kind}{size}。ファイル名の末尾は.bin"})
+                copy = self.copies.get(sha)
+                out.append({"path": a.get("part") or src.get("title", ""), "url": copy or f"{so.ARCHIVE}{sha}.bin", "sha256": sha,
+                            "note": f"{kind}{size}" + ("" if copy else "。ファイル名の末尾は.bin"), "copied": bool(copy)})
         return out
 
     def source_refs(self, refs: list[dict]) -> list[dict]:

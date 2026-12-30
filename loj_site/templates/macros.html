@@ -131,7 +131,7 @@
     {% if s.locator %}<span class="loc">（{{ s.locator }}）</span>{% endif %}
     {% if s.files %}
     <ul class="files">
-      {% for f in s.files %}<li><a class="ext" href="{{ f.url }}" rel="noopener">{{ f.path }}</a> {% if f.note %}<span class="loc">（{{ f.note }}）</span> {% endif %}<span class="sha">SHA-256 <code>{{ f.sha256 }}</code></span></li>{% endfor %}
+      {% for f in s.files %}<li><a{% if not f.copied %} class="ext"{% endif %} href="{{ f.url }}"{% if not f.copied %} rel="noopener"{% endif %}>{{ f.path }}</a> {% if f.note %}<span class="loc">（{{ f.note }}）</span> {% endif %}<span class="sha">SHA-256 <code>{{ f.sha256 }}</code></span></li>{% endfor %}
     </ul>
     {% endif %}
   </li>

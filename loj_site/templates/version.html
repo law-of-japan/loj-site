@@ -95,7 +95,7 @@
   {% set files = text_sources|map(attribute="files")|sum(start=[]) %}
   {% set archived = files|selectattr("note", "defined")|list %}
   {% if archived %}
-  <p class="note">{{ "一部の" if archived|length < files|length }}画像・PDFは<a class="ext" href="https://github.com/law-of-japan/loj-artifacts">原典資料の共通アーカイブ</a>にあります。SHA-256でファイルの同一性を確認できます。</p>
+  <p class="note">{{ "一部の" if archived|length < files|length }}画像・PDFは<a class="ext" href="https://github.com/law-of-japan/loj-artifacts">原典資料の共通アーカイブ</a>にあります。{% if archived|selectattr("copied")|list %}{{ "一部の" if archived|rejectattr("copied")|list }}リンク先は、ブラウザで開けるように、このサイトに置いた写しです。{% endif %}SHA-256でファイルの同一性を確認できます。</p>
   {% endif %}
   {% if not archived or archived|length < files|length %}
   <p class="note">{{ "そのほかの" if archived }}画像・PDFは<a class="ext" href="{{ law.repo_url }}">法令リポジトリ</a>にあり、リンクはcommit {% if law.commit %}<code>{{ law.commit[:12] }}</code>{% endif %}に固定しています。SHA-256でファイルの同一性を確認できます。</p>

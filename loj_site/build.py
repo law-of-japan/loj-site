@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
-from . import changes, dates, model
+from . import changes, dates, model, sources
 from .document import Unsupported, outline, to_kanji
 from .validator import NotConforming, ValidatorError
 
@@ -231,11 +231,19 @@ def build_entry(site: Site, laws: list[model.Law]):
               sample=sample_source(laws, entry.get("sources", {}).get("sample")))
 
 
-def build(root: str, out: str, cfg: Config, today: dt.date):
+def build(root: str, out: str, cfg: Config, today: dt.date, fetch=None):
+    """サイトを作る。`fetch`（`sources.fetch`）を渡すと、出典の資料の写しも置く。渡さなければ、通信しない。"""
     registry = load_registry(root)
     notes = os.path.join(root, "loj-notes")
     laws = [model.load_law(root, rid, registry, notes if os.path.isdir(notes) else None, today)
             for rid in cfg.laws]
+    names: dict[str, str] = {}
+    for law in laws:
+        names |= sources.referenced(law.history)
+    # 取得できずに止まるときに、前に作った`out`が残るよう、消す前に取得する
+    files = fetch(names) if fetch else {}
+    for law in laws:
+        law.copies = {sha: f"{cfg.base_path}/sources/{names[sha]}" for sha in files}
 
     if os.path.isdir(out):
         shutil.rmtree(out)
@@ -259,9 +267,13 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
         site.write(f"assets/{name}", text)
     for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
         shutil.copyfile(os.path.join(HERE, "assets", name), os.path.join(out, name))
+    if files:
+        os.makedirs(os.path.join(out, "sources"))
+    for sha, path in files.items():
+        shutil.copyfile(path, os.path.join(out, "sources", names[sha]))
     site.write("404.html", site.env.get_template("404.html").render(canonical="", noindex=True))
     site.write("sitemap.xml", site.env.get_template("sitemap.xml").render(urls=site.sitemap))
-    site.write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {cfg.origin}{cfg.base_path}/sitemap.xml\n")
+    site.write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: {cfg.base_path}/sources/\nSitemap: {cfg.origin}{cfg.base_path}/sitemap.xml\n")
     return laws, site
 
 
@@ -276,9 +288,9 @@ def main(argv=None):
     today = dt.date.fromisoformat(a.today) if a.today else dt.datetime.now(JST).date()
     cfg = load_config(a.config, a.base_path)
     try:
-        laws, site = build(a.root, a.out, cfg, today)
-    except (NotConforming, Unsupported, ValidatorError) as e:
-        # 正本を読む所で止まるので、前に作った`--out`は残る（docs/policy.md「検査と、表示できない構造」）
+        laws, site = build(a.root, a.out, cfg, today, sources.fetch)
+    except (NotConforming, Unsupported, ValidatorError, sources.SourceError) as e:
+        # 正本を読む所か、出典の資料を取得する所で止まるので、前に作った`--out`は残る（docs/policy.md「検査と、表示できない構造」）
         raise SystemExit(f"サイトを作らずに止めた: {e}") from e
     for law in laws:
         print(f"{law.rid}: {len(law.revs)}版、今の版 {law.current.id if law.current else '-'}", file=sys.stderr)
