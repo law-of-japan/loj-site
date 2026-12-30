@@ -264,7 +264,7 @@ def build(root: str, out: str, cfg: Config, today: dt.date, fetch=None):
             with open(os.path.join(HERE, "assets", "dads", "tokens.css"), encoding="utf-8") as f:
                 text = f.read() + "\n" + text
         site.write(f"assets/{name}", text)
-    for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
+    for name in ("favicon.ico", "favicon.svg", "apple-touch-icon.png", "icon-512.png"):
         shutil.copyfile(os.path.join(HERE, "assets", name), os.path.join(out, name))
     if files:
         os.makedirs(os.path.join(out, "sources"))
