@@ -368,6 +368,22 @@ class RubyAndFigureTest(unittest.TestCase):
         with self.assertRaisesRegex(d.Unsupported, "図の後に続く本文"):
             pk.main("## 第一条\n" + pk.PARA.format(1, "次の図による。\n" + FIGURE.format(1) + "後の文。"))
 
+    def test_fields_on_other_kinds(self):
+        """読まない所に付いた項の見出し・ルビは、落とさずに止める。
+
+        今の検査器はこうした版を合格にしないので、意味ASTのノードを直に与える。
+        """
+        ruby = [{"offset": 0, "base": "竿", "text": "ざお"}]
+        reader = d._Reader(d.Document("main", "本則"), "main/")
+        for kind, read in (("Part", reader.division), ("Article", reader.article), ("Item", reader.block),
+                           ("Table", reader.block), ("Row", reader.block), ("Cell", reader.block), ("Figure", reader.block)):
+            for key, value in (("caption", "（特例）"), ("rubies", ruby)):
+                if key == "rubies" and kind in ("Item", "Cell"):
+                    continue
+                with self.subTest(kind=kind, key=key), self.assertRaisesRegex(d.Unsupported, key):
+                    read({"kind": kind, "id": "main/x", "number": "1", "display": "竿", "status": "active",
+                          "content": [], key: value})
+
     def test_caption(self):
         """項の見出しを文と分ける。ルビの位置は、見出しを除いた文での位置に直す。"""
         md = f"# 附　則\n<!-- loj:paragraph number=1 caption=present -->\n（特例）\n１　{RUBY}側。\n<!-- loj:end-paragraph -->\n"

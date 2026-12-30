@@ -1593,6 +1593,22 @@ coverage:
                       '<span class="loc">（PDF、16.7 MB。ファイル名の末尾は.bin）</span>', html)
         self.assertIn("原典資料の共通アーカイブ", html)
         self.assertNotIn("指していない頁", html)
+        self.assertNotIn("一部の画像", html)
+        self.assertNotIn("に固定しています", html)
+
+    def test_both_places_of_sources(self):
+        """共通アーカイブと法令リポジトリの両方にファイルがあれば、両方を案内する。"""
+        old = model.Law.fixed_files
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+                model.Law, "fixed_files", lambda law, src: old(law, src) + [{"path": "a.jpg", "url": "https://example.org/a", "sha256": "0"}]):
+            b.build(self.root, out, b.Config("https://example.org", "", "テスト", [self.RID]), dt.date(2026, 12, 6))
+            with open(os.path.join(out, "laws", self.RID, "v", self.REV, "index.html"), encoding="utf-8") as f:
+                html = f.read()
+        self.assertIn("一部の画像・PDFは", html)
+        self.assertIn("そのほかの画像・PDFは", html)
+        self.assertIn("に固定しています", html)
+
+    def test_no_broken_links(self):
         self.assertEqual(broken_links(self.out), [])
 
 

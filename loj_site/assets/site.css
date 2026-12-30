@@ -285,9 +285,10 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 .para > .para-caption { padding-left: 1em; text-indent: 0; }
 /* the ruby is not copied with the text: 旗竿 would be pasted as 旗竿ざお */
 .law-text rt, .law-text rp { user-select: none; -webkit-user-select: none; }
-/* the place of a figure: the site's own words, set apart from the law's text */
+/* the place of a figure: the site's own words, set apart from the law's text and not copied with it */
 .law-text .figure-note {
   margin: 0.75em 0; padding: 0.5em 0.75em; text-indent: 0; border: 1px dashed var(--border);
+  user-select: none; -webkit-user-select: none;
   color: var(--muted); font-size: 0.9375rem; line-height: var(--line-height-160);
 }
 /* a line break in the text is part of the law (loj-spec MD-04) */
