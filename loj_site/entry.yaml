@@ -51,10 +51,8 @@ laws:
   heading: 掲載法令
   complete:
     heading: 収録済法令
-    text: 制定から今まで収録済みの法令です。
   partial:
     heading: 一部の版のみ収録した法令
-    text: 制定から途中の版まで記録済みの法令です。収録済法令には数えず、今の条文とは示しません。
 
 planned:
   heading: 収録予定法令

@@ -49,7 +49,6 @@
   <h2>{{ entry.laws.heading }}</h2>
   {% if complete %}
   <h3>{{ entry.laws.complete.heading }}</h3>
-  <p>{{ entry.laws.complete.text }}</p>
   <ul class="law-list">
   {% for law in complete %}
     <li>
@@ -62,7 +61,6 @@
   {% endif %}
   {% if partial %}
   <h3>{{ entry.laws.partial.heading }}</h3>
-  <p>{{ entry.laws.partial.text }}</p>
   <ul class="law-list">
   {% for law in partial %}
     {% set last = law.revs|selectattr('has_text')|list|last %}
