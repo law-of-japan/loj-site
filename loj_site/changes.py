@@ -44,8 +44,8 @@ class Para:
 
 
 def body(node: Node) -> str:
-    """項の文。号の文を順につなぎ、表は除く。"""
-    return node.text + "".join(body(c) for c in node.children if c.kind != "table")
+    """項の文。見出しと号の文を順につなぎ、表は除く。"""
+    return node.caption + node.text + "".join(body(c) for c in node.children if c.kind != "table")
 
 
 def collect(doc: Document | None):

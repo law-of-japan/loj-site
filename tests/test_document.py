@@ -4,7 +4,7 @@ import packages as pk
 
 from loj_site import dates
 from loj_site import document as d
-from loj_site import validator
+from loj_site import model, validator
 
 MD = """## 第一條
 <!-- loj:paragraph number=1 -->
@@ -277,7 +277,7 @@ class FromAstTest(unittest.TestCase):
         cases = {
             "号の細分": (item.format("<!-- loj:subitem level=1 number=1 -->\nイ　細目\n<!-- loj:end-subitem -->\n"), "Subitem"),
             "列記": ("<!-- loj:list number=1 -->\n列記の文\n<!-- loj:end-list -->\n", "List"),
-            "号の後の本文": (item.format("") + "後に続く文。\n", "号・表の後に続く本文"),
+            "号の後の本文": (item.format("") + "後に続く文。\n", "号・表・図の後に続く本文"),
             "見出しの行": (TABLE.format(row=" role=header", cell="").replace(
                 "<!-- loj:end-table -->", TABLE.format(row="", cell="").replace("ab12", "cd34").split("\n", 1)[1].rstrip("\n")), "role"),
         }
@@ -320,6 +320,64 @@ class FromAstTest(unittest.TestCase):
     def test_not_conforming(self):
         with self.assertRaises(validator.NotConforming):
             pk.main(pk.MAIN + "<!-- loj:bogus -->\n")
+
+
+RUBY = "旗<ruby>竿<rt>ざお</rt></ruby>"
+FIGURE = "<!-- loj:figure number={} -->\n"
+
+
+@pk.needs_validator
+class RubyAndFigureTest(unittest.TestCase):
+    """ルビ・図・項の見出し（docs/policy.md「ルビと図」）。"""
+
+    def test_ruby(self):
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, f"𠮷の{RUBY}側と\n次の<ruby>行<rt>ぎょう</rt></ruby>。"))
+        p = doc.units()[0].children[0]
+        self.assertEqual(p.text, "𠮷の旗竿側と\n次の行。")
+        self.assertEqual(p.segments(), [("𠮷の旗", ""), ("竿", "ざお"), ("側と\n次の", ""), ("行", "ぎょう"), ("。", "")])
+        self.assertNotIn("ざお", doc.units()[0].plain())
+
+    def test_ruby_in_item_and_cell(self):
+        doc = pk.main(nested(f"<!-- loj:item number=1 -->\n一　{RUBY}\n<!-- loj:end-item -->\n" + pk.table([("aaaa", ["あ", RUBY])]) + "\n"))
+        got = [(n.kind, n.segments()) for n in doc.walk() if n.rubies]
+        self.assertEqual(got, [("item", [("一　旗", ""), ("竿", "ざお")]), ("cell", [("旗", ""), ("竿", "ざお")])])
+
+    def test_ruby_is_part_of_the_content(self):
+        plain, ruby, other = (pk.main("## 第一条\n" + pk.PARA.format(1, t)).units()[0]
+                              for t in ("旗竿", RUBY, RUBY.replace("ざお", "さお")))
+        self.assertEqual(plain.plain(), ruby.plain())
+        self.assertEqual(len({n.content_key() for n in (plain, ruby, other)}), 3)
+
+    def test_appendix(self):
+        """附属資料では、図と行を出現の順に並べる。図の前後の行のルビも、その行に付く。"""
+        doc = pk.appendix(f"# 別記\n前の{RUBY}\n{FIGURE.format(1)}後の行\nまた{RUBY}\n{FIGURE.format(2)}", "別記")
+        self.assertEqual([(n.kind, n.id, n.segments()) for n in doc.children[1:]], [
+            ("line", "", [("前の旗", ""), ("竿", "ざお")]), ("figure", "appendix/a1/figure/1", []),
+            ("line", "", [("後の行", "")]), ("line", "", [("また旗", ""), ("竿", "ざお")]),
+            ("figure", "appendix/a1/figure/2", [])])
+
+    def test_ruby_in_preamble(self):
+        doc = pk.main(f"<!-- loj:preamble -->\n前文の一行目\n{RUBY}\n<!-- loj:end-preamble -->\n" + pk.MAIN)
+        self.assertEqual([n.segments() for n in doc.children[:2]], [[("前文の一行目", "")], [("旗", ""), ("竿", "ざお")]])
+
+    def test_figure_in_paragraph(self):
+        doc = pk.main("## 第一条\n" + pk.PARA.format(1, "次の図による。\n" + FIGURE.format(1).rstrip()))
+        p = doc.units()[0].children[0]
+        self.assertEqual([(c.kind, c.id) for c in p.children], [("figure", "main/article/1/paragraph/1/figure/1")])
+        self.assertEqual(model.excerpt(doc.units()[0]), "次の図による。…")
+        with self.assertRaisesRegex(d.Unsupported, "図の後に続く本文"):
+            pk.main("## 第一条\n" + pk.PARA.format(1, "次の図による。\n" + FIGURE.format(1) + "後の文。"))
+
+    def test_caption(self):
+        """項の見出しを文と分ける。ルビの位置は、見出しを除いた文での位置に直す。"""
+        md = f"# 附　則\n<!-- loj:paragraph number=1 caption=present -->\n（特例）\n１　{RUBY}側。\n<!-- loj:end-paragraph -->\n"
+        p = pk.supplement(md).units()[0]
+        self.assertEqual((p.caption, p.text), ("（特例）", "１　旗竿側。"))
+        self.assertEqual(p.segments(), [("１　旗", ""), ("竿", "ざお"), ("側。", "")])
+        self.assertEqual(p.plain(), "（特例）\n１　旗竿側。")
+        self.assertEqual((model.preview(p), model.excerpt(p)), ("（特例）旗竿側。",) * 2)
+        self.assertEqual([(i, k, t) for i, k, t, _ in model.blocks(p)],
+                         [(p.id + "#caption", "caption", "（特例）"), (p.id, "paragraph", "１　旗竿側。")])
 
 
 class DatesTest(unittest.TestCase):

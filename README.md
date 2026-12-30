@@ -59,7 +59,7 @@ python -m http.server 8000 --directory dist
 |---|---|
 | `loj_site/build.py` | 生成の本体。ページ・`sitemap.xml`・`robots.txt`を書く |
 | `loj_site/model.py` | 正本・登録台帳・`loj-notes`を読んでまとめる。新旧対照（`compare_units`）、条の変遷（`unit_history`） |
-| `loj_site/document.py` | 検査器の意味ASTから、表示のための木（条・項・号・表・分類の見出し）を作る。表示に対応していない構造では止める |
+| `loj_site/document.py` | 検査器の意味ASTから、表示のための木（条・項・号・表・分類の見出し・ルビ・図の位置）を作る。表示に対応していない構造では止める |
 | `loj_site/dates.py` | 日付の表示（西暦に和暦を添える） |
 | `loj_site/templates/` | ページの雛形（Jinja2） |
 | `loj_site/assets/` | CSS・JavaScript・アイコン。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |

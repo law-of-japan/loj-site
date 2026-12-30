@@ -1,13 +1,16 @@
 {# 本文の木を表示する。文字は正本のまま出す。
    見出しの階層（h2〜h6）は、分類のrankによる入れ子の深さで付ける（docs/policy.md「編・章・節」）。`top`は外側の
-   見出し（附則の見出し、最も外の分類、分類のない条）の階層、`from_depth`は数え始める深さ。h6より深くはしない。 #}
+   見出し（附則の見出し、最も外の分類、分類のない条）の階層、`from_depth`は数え始める深さ。h6より深くはしない。
+   `sources`は、図の案内からリンクする、その版の出典のURL。 #}
 {% macro hn(n, top, from_depth) %}{{ [[top + n.depth - from_depth, 2]|max, 6]|min }}{% endmacro %}
-{% macro node(n, link=None, top=3, from_depth=0) %}
+{# ノードの文。ルビは<ruby>で出す。親字とルビを続けて読まないよう、対応しないブラウザには括弧を見せる（docs/policy.md「ルビと図」） #}
+{% macro text(n) %}{% for t, ruby in n.segments() %}{% if ruby %}<ruby>{{ t }}<rp>（</rp><rt>{{ ruby }}</rt><rp>）</rp></ruby>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
+{% macro node(n, link=None, top=3, from_depth=0, sources="#sources") %}
 {% if n.kind == "article" %}
 {% set h = hn(n, top, from_depth) %}
 <section class="article" id="{{ n.id }}">
   <h{{ h }} class="article-head">{% if link %}<a href="{{ link(n.id) }}">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</h{{ h }}>
-  {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
+  {% for c in n.children %}{{ node(c, link, top, from_depth, sources) }}{% endfor %}
 </section>
 {% elif n.kind == "heading" %}
 {% set h = hn(n, top, from_depth) %}
@@ -16,30 +19,33 @@
 {% elif n.kind == "paragraph" %}
 <div class="para" id="{{ n.id }}">
   {% if link and "/article/" not in n.id %}<a class="unit-link" href="{{ link(n.id) }}" aria-label="この項のページ">¶</a>{% endif %}
-  {% if n.text %}<p>{{ n.text }}</p>{% endif %}
-  {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
+  {% if n.caption %}<p class="para-caption">{{ n.caption }}</p>{% endif %}
+  {% if n.text %}<p>{{ text(n) }}</p>{% endif %}
+  {% for c in n.children %}{{ node(c, link, top, from_depth, sources) }}{% endfor %}
 </div>
 {% elif n.kind == "item" %}
 <div class="item" id="{{ n.id }}">
-  {% if n.text %}<p>{{ n.text }}</p>{% endif %}
-  {% for c in n.children %}{{ node(c, link, top, from_depth) }}{% endfor %}
+  {% if n.text %}<p>{{ text(n) }}</p>{% endif %}
+  {% for c in n.children %}{{ node(c, link, top, from_depth, sources) }}{% endfor %}
 </div>
 {% elif n.kind == "table" %}
 <div class="table-wrap"><table class="law-table{{ ' has-spans' if n.has_spans }}" id="{{ n.id }}">
   {% for r in n.children %}
-  <tr id="{{ r.id }}">{% for c in r.children %}<td{% if c.rowspan > 1 %} rowspan="{{ c.rowspan }}"{% endif %}{% if c.colspan > 1 %} colspan="{{ c.colspan }}"{% endif %}>{{ c.text }}</td>{% endfor %}</tr>
+  <tr id="{{ r.id }}">{% for c in r.children %}<td{% if c.rowspan > 1 %} rowspan="{{ c.rowspan }}"{% endif %}{% if c.colspan > 1 %} colspan="{{ c.colspan }}"{% endif %}>{{ text(c) }}</td>{% endfor %}</tr>
   {% endfor %}
 </table></div>
+{% elif n.kind == "figure" %}
+<p class="figure-note" id="{{ n.id }}">この位置に図（図形・楽譜等）があります。このサイトには載せていません。<a href="{{ sources }}">出典で確認する</a></p>
 {% elif n.kind == "line" %}
-<p{% if n.id %} id="{{ n.id }}"{% endif %}>{{ n.text }}</p>
+<p{% if n.id %} id="{{ n.id }}"{% endif %}>{{ text(n) }}</p>
 {% endif %}
 {% endmacro %}
 
 {# scopeの変わり目（本則・附則・附属資料の初め）は分類を閉じる（data-trail=""） #}
-{% macro document(docs, link=None, top=3) %}
+{% macro document(docs, link=None, top=3, sources="#sources") %}
 {% for d in docs %}
 <div class="law-doc" data-scope="{{ d.scope }}" data-trail="">
-  {% for n in d.children %}{{ node(n, link, top) }}{% endfor %}
+  {% for n in d.children %}{{ node(n, link, top, sources=sources) }}{% endfor %}
 </div>
 {% endfor %}
 {% endmacro %}
@@ -125,7 +131,7 @@
     {% if s.locator %}<span class="loc">（{{ s.locator }}）</span>{% endif %}
     {% if s.files %}
     <ul class="files">
-      {% for f in s.files %}<li><a class="ext" href="{{ f.url }}" rel="noopener">{{ f.path }}</a> <span class="sha">SHA-256 <code>{{ f.sha256 }}</code></span></li>{% endfor %}
+      {% for f in s.files %}<li><a class="ext" href="{{ f.url }}" rel="noopener">{{ f.path }}</a> {% if f.note %}<span class="loc">（{{ f.note }}）</span> {% endif %}<span class="sha">SHA-256 <code>{{ f.sha256 }}</code></span></li>{% endfor %}
     </ul>
     {% endif %}
   </li>

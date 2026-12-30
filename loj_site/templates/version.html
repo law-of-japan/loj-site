@@ -91,6 +91,11 @@
   </dl>
   <h3>本文の出典</h3>
   {{ m.sources(text_sources) }}
+  {% set archived = text_sources|map(attribute="files")|sum(start=[])|selectattr("note", "defined")|list %}
+  {% if archived %}
+  <p class="note">画像・PDFは<a class="ext" href="https://github.com/law-of-japan/loj-artifacts">原典資料の共通アーカイブ</a>にあります。SHA-256でファイルの同一性を確認できます。</p>
+  {% else %}
   <p class="note">画像・PDFは<a class="ext" href="{{ law.repo_url }}">法令リポジトリ</a>にあり、リンクはcommit {% if law.commit %}<code>{{ law.commit[:12] }}</code>{% endif %}に固定しています。SHA-256でファイルの同一性を確認できます。</p>
+  {% endif %}
 </section>
 {% endblock %}
