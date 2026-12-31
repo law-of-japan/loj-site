@@ -68,6 +68,7 @@ class Rev:
     changes: list[dict] = field(default_factory=list)
     name: str = ""                     # 版の名前（docs/policy.md「版の名前」。`revision_name`）
     base: "Rev | None" = None          # 基礎の版（`basedOn`）。掲載する版にないときはNone
+    previous: dict | None = None       # 全部改正で生まれた版の、前の法令 {id, label}（`load_previous`）
 
     @property
     def id(self) -> str:
@@ -329,6 +330,23 @@ def load_notes(notes_root: str | None, rid: str) -> dict[str, dict]:
     return out
 
 
+def load_previous(data: dict, registry: dict[str, dict]) -> dict | None:
+    """前の法令の全部改正で生まれた版（`origin: totalRevision`）の、前の法令。ほかの版ではNone。
+
+    名前は登録台帳の`label`、ないときは履歴の`label`。`origin`と`totallyRevises`が食い違うとき（loj-spec HIST-04）と、
+    名前がないときは止める。黙って除いたり、Record IDを名前として出したりしないためである。
+    """
+    old = (data.get("totallyRevises") or {}).get("record") or {}
+    if (data.get("origin") == "totalRevision") != bool(old.get("id")):
+        raise Unsupported(f"全部改正で生まれた版の`origin`と`totallyRevises`が合わない: {data['id']}")
+    if not old:
+        return None
+    label = (registry.get(old["id"]) or {}).get("label") or old.get("label")
+    if not label:
+        raise Unsupported(f"全部改正した前の法令の名前がない: {data['id']}: {old['id']}")
+    return {"id": old["id"], "label": label}
+
+
 def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | None, today: dt.date) -> Law:
     repo = os.path.join(root, rid)
     history = load_yaml(os.path.join(repo, "history.yaml"))
@@ -348,6 +366,7 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         if basis:
             rev.relation = relations.get(basis[0].get("relation"))
         rev.name = revision_name(rev, registry)
+        rev.previous = load_previous(data, registry)
         return rev
 
     revs: list[Rev] = []

@@ -1447,6 +1447,10 @@ class ConstitutionSite(unittest.TestCase):
                     self.assertEqual(sources.ARCHIVE in page, not copied)
                     self.assertEqual(broken_links(out), [])
 
+    def test_previous_law(self):
+        """全部改正した前の憲法は載せていないので、リンクせずに名前を示す。"""
+        self.assertIn("<div>大日本帝国憲法（明治二十二年二月十一日公布）の全部を改正</div>", self.read())
+
     def test_files_of_fixed(self):
         """`loj-history/v1alpha1`の`fixed`に並ぶ実体を、版の出典に示す。"""
         page = self.read("v", self.REV)
@@ -1729,6 +1733,28 @@ class NewBasicActOnEducationSite(unittest.TestCase):
             with open(os.path.join(out, "laws", NEW_EDUCATION, "index.html"), encoding="utf-8") as f:
                 self.assertIn("<div>教育基本法（昭和二十二年法律第二十五号）の全部を改正</div>", f.read())
             self.assertEqual(broken_links(out), [])
+
+
+class PreviousLaw(unittest.TestCase):
+    """全部改正した前の法令の読み取り。記録が食い違うときと、名前がないときは止める（docs/policy.md「効力のない法令」）。"""
+
+    OLD = {"record": {"id": "old", "label": "履歴の名前"}, "relation": "rel"}
+
+    def test_label(self):
+        data = {"id": "r1", "origin": "totalRevision", "totallyRevises": self.OLD}
+        self.assertEqual(model.load_previous(data, {}), {"id": "old", "label": "履歴の名前"})
+        self.assertEqual(model.load_previous(data, {"old": {"label": "台帳の名前"}}), {"id": "old", "label": "台帳の名前"})
+
+    def test_not_total_revision(self):
+        self.assertIsNone(model.load_previous({"id": "r1", "origin": "enactment"}, {}))
+        self.assertIsNone(model.load_previous({"id": "r1"}, {}))
+
+    def test_unsupported(self):
+        for name, data in (("前の法令がない", {"origin": "totalRevision"}),
+                           ("originが違う", {"origin": "enactment", "totallyRevises": self.OLD}),
+                           ("名前がない", {"origin": "totalRevision", "totallyRevises": {"record": {"id": "old"}}})):
+            with self.subTest(name), self.assertRaises(model.Unsupported):
+                model.load_previous({"id": "r1", **data}, {})
 
 
 class EndOfLaw(unittest.TestCase):
