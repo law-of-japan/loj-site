@@ -213,7 +213,8 @@ class HolidaySite(unittest.TestCase):
         self.assertIn("<loc>https://example.org/base/laws/</loc>", sitemap)
         entry = self.read("index.html")
         self.assertNotIn('name="robots"', entry)
-        self.assertIn("<title>LoJ（Law of Japan）</title>", entry)
+        self.assertIn("<title>Law of Japan</title>", entry)
+        self.assertIn("<h1>Law of Japan</h1>", entry)
         self.assertIn('href="/base/laws/">法令を読む</a>', entry)
         self.assertNotIn("data-pending", entry)
         foot = entry.split('<footer class="site-foot">')[1]
