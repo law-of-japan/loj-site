@@ -8,6 +8,7 @@
 {% block main %}
 <header class="page-head">
   <h1>{{ entry.title }}</h1>
+  <p class="tagline">{{ entry.tagline }}</p>
   <p class="headline-big">{{ entry.lead }}</p>
   <p><a class="btn primary entry-action" href="{{ href(entry.action) }}">{{ entry.action.label }}</a></p>
   <p class="sub">{{ entry.official }}</p>
