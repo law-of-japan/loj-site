@@ -74,6 +74,7 @@
   {% endif %}
 </section>
 
+{% if entry.planned['items'] %}
 <section class="block" id="planned">
   <h2>{{ entry.planned.heading }}</h2>
   <p>{{ entry.planned.text }}</p>
@@ -81,6 +82,7 @@
   {% for name in entry.planned['items'] %}<li>{{ name }}</li>{% endfor %}
   </ul>
 </section>
+{% endif %}
 
 <section class="block" id="help">
   <h2>{{ entry.help.heading }}</h2>

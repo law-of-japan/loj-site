@@ -249,7 +249,7 @@ class HolidaySite(unittest.TestCase):
         self.assertIn('href="https://www.kanpo.go.jp/old/20170616/20170616g00128/pdf/20170616g001280036.pdf"', sources)
         self.assertIn("官報 号外第128号 平成29年6月16日", sources)
         self.assertIn("たとえば、天皇誕生日を2月23日に変更した改正の出典は、次の頁です。", sources)
-        laws = html[html.index('id="laws"'):html.index('id="planned"')]
+        laws = html[html.index('id="laws"'):html.index('id="help"')]
         self.assertIn("<h3>収録済法令</h3>", laws)
         self.assertIn("改正11件を記録", laws)
         self.assertIn(f'<a class="law-name" href="/base/laws/{LAW}/">国民の祝日に関する法律</a>', laws)
@@ -1151,7 +1151,7 @@ class CivilCodeSite(unittest.TestCase):
         """入口のページでは、収録した法令でなく、一部の版のみ収録した法令に並べ、記録した最後の版の施行日を示す（#68）。"""
         with open(os.path.join(self.out, "index.html"), encoding="utf-8") as f:
             html = f.read()
-        laws = html[html.index('id="laws"'):html.index('id="planned"')]
+        laws = html[html.index('id="laws"'):html.index('id="help"')]
         self.assertNotIn("<h3>収録済法令</h3>", laws)
         self.assertIn("<h3>一部の版のみ収録した法令</h3>", laws)
         self.assertIn(f'<a class="law-name" href="/base/laws/{CIVIL}/">民法</a>', laws)
@@ -1679,6 +1679,56 @@ class OldBasicActOnEducationSite(unittest.TestCase):
 
     def test_internal_links_resolve(self):
         self.assertEqual(broken_links(self.out), [])
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_OLD_EDUCATION and os.path.isdir(os.path.join(ROOT, NEW_EDUCATION)),
+                     "昭和22年制定・平成18年制定の教育基本法・登録台帳のcheckoutがない")
+class NewBasicActOnEducationSite(unittest.TestCase):
+    """平成18年制定の教育基本法の正本で、制定文・目次・前文のルビと、全部改正した前の法令へのつながりを確かめる。"""
+
+    REV = "a7nf0xt8"  # 制定時
+    LINK = f'<a href="/base/laws/{OLD_EDUCATION}/">教育基本法（昭和二十二年法律第二十五号）</a>の全部を改正'
+
+    @classmethod
+    def setUpClass(cls):
+        cls.out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, cls.out, ignore_errors=True)
+        cfg = b.Config("https://example.org", "/base", "テスト", [OLD_EDUCATION, NEW_EDUCATION])
+        cls.laws, cls.site = b.build(ROOT, cls.out, cfg, dt.date(2026, 12, 31))
+
+    def read(self, *parts):
+        with open(os.path.join(self.out, "laws", NEW_EDUCATION, *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_current_revision(self):
+        self.assertEqual([r.id for r in self.laws[1].revs], [self.REV])
+        self.assertEqual(self.laws[1].current.id, self.REV)
+        page = self.read()
+        self.assertIn("の今の条文と、改正履歴です。", page)
+        self.assertNotIn("この法律の本文は収録していません", page)
+
+    def test_front_matter(self):
+        page = self.read("v", self.REV)
+        for text in ("の全部を改正する。", "第二章　教育の実施に関する基本（第五条―第十五条）", "我々日本国民は、",
+                     "切り<ruby>拓<rp>（</rp><rt>ひら</rt><rp>）</rp></ruby>く"):
+            with self.subTest(text=text):
+                self.assertIn(text, page)
+
+    def test_link_to_previous_law(self):
+        """前の法令と現行の法令を、互いにたどれる。"""
+        self.assertIn(self.LINK, self.read())
+        with open(os.path.join(self.out, "laws", OLD_EDUCATION, "index.html"), encoding="utf-8") as f:
+            self.assertIn(f'<a href="/base/laws/{NEW_EDUCATION}/">', f.read())
+        self.assertEqual(broken_links(self.out), [])
+
+    def test_previous_law_not_listed(self):
+        """前の法令を載せない設定では、壊れたリンクを出さず、名前だけを示す。"""
+        with tempfile.TemporaryDirectory(prefix="loj-site-") as out:
+            b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [NEW_EDUCATION]), dt.date(2026, 12, 31))
+            with open(os.path.join(out, "laws", NEW_EDUCATION, "index.html"), encoding="utf-8") as f:
+                self.assertIn("<div>教育基本法（昭和二十二年法律第二十五号）の全部を改正</div>", f.read())
+            self.assertEqual(broken_links(out), [])
 
 
 class EndOfLaw(unittest.TestCase):

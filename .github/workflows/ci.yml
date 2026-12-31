@@ -99,6 +99,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the Basic Act on Education of 2006 (dce95bjpjm)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/dce95bjpjm
+          path: dce95bjpjm
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:
