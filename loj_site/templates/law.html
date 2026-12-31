@@ -15,6 +15,10 @@
     {% else %}
     <span class="tl-title">制定（{{ law.number }}）</span>{% if cur and r.id == cur.id %} <span class="chip">{{ law.shown_name }}</span>{% endif %}
     {% if not r.has_text %} <span class="chip">本文未収録</span>{% endif %}
+    {# 前の法令の全部改正で生まれた法令（docs/policy.md「効力のない法令」） #}
+    {% if r.previous %}
+    <div>{% if r.previous.id in cfg.laws %}<a href="{{ u('laws', r.previous.id) }}">{{ r.previous.label }}</a>{% else %}{{ r.previous.label }}{% endif %}の全部を改正</div>
+    {% endif %}
     {% endif %}
     {# 本文のない版には版ページがない（docs/policy.md「本文のない版」） #}
     {% if r.has_text %}<div class="tl-links"><a href="{{ u('laws', law.rid, 'v', r.id) }}">この版の全文</a></div>{% endif %}
