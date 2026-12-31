@@ -227,8 +227,11 @@ class HolidaySite(unittest.TestCase):
         listing = self.read("laws", "index.html")
         self.assertIn(f'href="/base/laws/{LAW}/"', listing)
         # 本サイトのページの名前（左上）は法令の一覧へ戻り、法令の一覧でだけ入口のページへ移る（#81）
-        self.assertIn('<a class="brand" href="/base/">テスト</a>', listing)
-        self.assertIn('<a class="brand" href="/base/laws/">テスト</a>', self.read("laws", LAW, "index.html"))
+        # 左上の「LoJ」はアイコンで示し、代替テキストで名前を残す
+        icon = '<img src="/base/favicon.svg" alt="LoJ" width="32" height="32">'
+        self.assertIn(f'<a class="brand" href="/base/">{icon}</a>', entry)
+        self.assertIn(f'<a class="brand" href="/base/">{icon}<span>テスト</span></a>', listing)
+        self.assertIn(f'<a class="brand" href="/base/laws/">{icon}<span>テスト</span></a>', self.read("laws", LAW, "index.html"))
 
     def test_entry_examples_resolve(self):
         """入口のページの実例（entry.yamlのpath）は、作ったページと、その中の見出し（fragment）を指す（#68）。"""
