@@ -220,6 +220,10 @@ class HolidaySite(unittest.TestCase):
         self.assertIn("原典ではなく、公式なものでもありません。", foot)
         self.assertNotIn("今の条文は", foot)
         self.assertIn('<p class="sub">公式なものではありません。</p>', entry)
+        # タグラインは入口のページだけに出し、説明（meta description）には使わない（docs/policy.md「入口のページ」）
+        self.assertIn('<p class="tagline">その条文、いつから？ なぜ？</p>', entry)
+        self.assertIn('<meta name="description" content="日本の法令が「いつ・どう・なぜ」変わったかを', entry)
+        self.assertNotIn("その条文、いつから？", self.read("laws", LAW, "index.html"))
         listing = self.read("laws", "index.html")
         self.assertIn(f'href="/base/laws/{LAW}/"', listing)
         # 本サイトのページの名前（左上）は法令の一覧へ戻り、法令の一覧でだけ入口のページへ移る（#81）
