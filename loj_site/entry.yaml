@@ -3,7 +3,7 @@
 # リンクは、本サイトのページなら path（basePathからのパス）、外のページなら url で書く。
 # path のリンク先があることは tests/test_build.py が確かめる。
 # 収録している法令の一覧は、ここに書かず、config.json と正本から作る。
-title: LoJ（Law of Japan）
+title: Law of Japan
 # タグライン。正は loj-repository-management-guideline の docs/vision.md
 tagline: その条文、いつから？ なぜ？
 lead: 日本の法令が「いつ・どう・なぜ」変わったかを、官報等の原典にさかのぼって確認できるようにする取り組みです。
