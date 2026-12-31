@@ -43,7 +43,7 @@
 <a class="skip" href="#main">本文へ移動</a>
 <header class="topbar">
   {% block brand %}
-  <a class="brand" href="{{ u('laws') }}">{{ cfg.site_name }}</a>
+  <a class="brand" href="{{ u('laws') }}">{% include "brand_icon.html" %}<span>{{ cfg.site_name.removeprefix('LoJ ') }}</span></a>
   {% endblock %}
   <button id="theme-toggle" class="theme button" data-type="outline" data-size="sm" type="button" aria-label="テーマ：表示の配色を切り替える"><span class="ticon ticon-moon" aria-hidden="true"></span><span class="ticon ticon-sun" aria-hidden="true"></span></button>
 </header>

@@ -4,7 +4,7 @@
 {% macro href(link) %}{{ u(link.path) if link.path else link.url }}{% if link.fragment %}#{{ link.fragment }}{% endif %}{% endmacro %}
 {% block title %}{{ entry.title }}{% endblock %}
 {% block description %}{{ entry.lead }}{% endblock %}
-{% block brand %}<a class="brand" href="{{ u() }}">LoJ</a>{% endblock %}
+{% block brand %}<a class="brand" href="{{ u() }}">{% include "brand_icon.html" %}</a>{% endblock %}
 {% block main %}
 <header class="page-head">
   <h1>{{ entry.title }}</h1>

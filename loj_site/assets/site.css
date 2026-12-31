@@ -145,7 +145,8 @@ html { scroll-padding-top: calc(var(--top-h) + 0.5rem); }  /* a linked heading (
   display: flex; align-items: center; gap: 0.9em; padding: 0 1em;
   background: var(--paper); border-bottom: 1px solid var(--rule);
 }
-a.brand:any-link { font-weight: 700; color: var(--ink); white-space: nowrap; text-decoration: none; }
+a.brand:any-link { display: flex; align-items: center; gap: 0.5em; font-weight: 700; color: var(--ink); white-space: nowrap; text-decoration: none; }
+a.brand img { display: block; flex: none; }
 
 /* DADS button (ボタン): the 配色の切替. Only the type and the size used here are written:
    outline (a border and a ground, the text in the key color) and sm. As in loj-spec-site. */
