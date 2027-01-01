@@ -334,6 +334,14 @@ class DateLookup(Browser):
                 self.assertEqual(result(out), {"msg": "この日には、この法令の効力はありません（2024年（令和6年）4月1日廃止）。",
                                                "input": date})
 
+    def test_after_the_end_of_a_law_with_conditions(self):
+        """適用に特別の定めがある法令では、効力がないと言わず、終わり方を示す（docs/policy.md「効力のない法令」）。"""
+        files = at_files(end=' data-end="2024-04-01" data-end-text="2024年（令和6年）4月1日廃止" data-end-state="すでに廃止されています"')
+        out = self.open(files, "at/?date=2024-04-01")
+        self.assertIsNone(self.landed(out))
+        self.assertEqual(result(out), {"msg": "この日には、この法令はすでに廃止されています（2024年（令和6年）4月1日廃止）。",
+                                       "input": "2024-04-01"})
+
     def test_textless_version_is_not_replaced_by_the_one_before(self):
         """本文のない版の施行の期間の日は、手前の版へ移らず、そう示す（docs/policy.md「本文のない版」）。"""
         for date in ("2010-01-01", "2019-12-31"):

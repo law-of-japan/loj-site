@@ -108,6 +108,15 @@ jobs:
             history.yaml
             versions
           persist-credentials: false
+      - name: Check out the former Penal Code (yv56z0jf36)
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: law-of-japan/yv56z0jf36
+          path: yv56z0jf36
+          sparse-checkout: |
+            history.yaml
+            versions
+          persist-credentials: false
       - name: Check out the registry (loj-registry)
         uses: actions/checkout@v7.0.1
         with:

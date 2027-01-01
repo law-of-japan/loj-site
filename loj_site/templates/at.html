@@ -9,7 +9,7 @@
   <p class="kicker">{{ law.title }}</p>
   <h1>日付で引く</h1>
 </header>
-<form class="at-form" data-at data-base="{{ u('laws', law.rid, 'v') }}" data-first="{{ jp(table[0][0]) }}"{% if law.end %} data-end="{{ law.end.date }}" data-end-text="{{ jp(law.end.date) }}{{ law.end.verb }}"{% endif %}>
+<form class="at-form" data-at data-base="{{ u('laws', law.rid, 'v') }}" data-first="{{ jp(table[0][0]) }}"{% if law.end %} data-end="{{ law.end.date }}" data-end-text="{{ jp(law.end.date) }}{{ law.end.verb }}"{% if law.end_conditions %} data-end-state="すでに{{ law.end.verb }}されています"{% endif %}{% endif %}>
   <label for="at-date">日付</label>
   <input id="at-date" name="date" type="date" required min="{{ table[0][0] }}">
   <button class="btn primary" type="submit">この日の条文を見る</button>

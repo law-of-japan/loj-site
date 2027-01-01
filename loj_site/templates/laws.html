@@ -16,7 +16,7 @@
       <a class="law-name" href="{{ u('laws', law.rid) }}">{{ law.title }}</a>
       <span class="sub">{{ law.number }}</span>
       {% if law.current %}<span class="sub">今の条文: {{ jp(law.current.date) }}施行 · 改正{{ law.revs|length - 1 }}件</span>
-      {%- elif law.end %}<span class="sub">今は効力のない法令: {{ jp(law.end.date) }}{{ law.end.verb }}</span>{% endif %}
+      {%- elif law.end %}<span class="sub">{% if not law.end_conditions %}{{ law.end_name }}: {% endif %}{{ jp(law.end.date) }}{{ law.end.verb }}</span>{% endif %}
     </li>
   {% endfor %}
   </ul>

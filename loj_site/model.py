@@ -220,6 +220,19 @@ class Law:
         return "最後の条文" if self.end else "今の条文"
 
     @property
+    def end_conditions(self) -> bool:
+        """効力の終了が記録され、最後の版に適用の条件（経過措置等）がある法令か。
+
+        廃止の後も一部の規定が働く場合があるので、効力がないと言い切らない（docs/policy.md「効力のない法令」）。
+        """
+        return bool(self.end and self.latest and self.latest.conditions)
+
+    @property
+    def end_name(self) -> str:
+        """効力の終了が記録された法令の呼び方。"""
+        return f"{self.end.verb}された法令" if self.end_conditions else "今は効力のない法令"
+
+    @property
     def gap(self) -> Rev | None:
         """今日までに施行された最後の版が本文のない版なら、その版（docs/policy.md「本文のない版」）。"""
         return self.latest if self.latest and not self.latest.has_text else None

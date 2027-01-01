@@ -26,7 +26,7 @@
 </li>
 {% endmacro %}
 {% block title %}{{ law.title }}（{{ law.number }}）{% endblock %}
-{% block description %}{% if law.end %}{{ law.title }}（{{ law.number }}）は、{{ jp(law.end.date) }}に{{ law.end.verb }}され、今は効力がありません。{% if cur %}最後の条文と、改正履歴です。{% endif %}{% elif cur %}{{ law.title }}（{{ law.number }}）の今の条文と、改正履歴です。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正履歴です。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ掲載していません。{% endif %}{% endblock %}
+{% block description %}{% if law.end %}{{ law.title }}（{{ law.number }}）は、{{ jp(law.end.date) }}に{{ law.end.verb }}され{% if law.end_conditions %}ました{% else %}、今は効力がありません{% endif %}。{% if cur %}最後の条文と、改正履歴です。{% elif law.revs %}収録している版と、改正履歴です。{% endif %}{% elif cur %}{{ law.title }}（{{ law.number }}）の今の条文と、改正履歴です。{% elif law.revs %}{{ law.title }}（{{ law.number }}）と、収録している改正履歴です。{% else %}{{ law.title }}（{{ law.number }}）。今の条文はまだ掲載していません。{% endif %}{% endblock %}
 {% block main %}
 <header class="page-head">
   <p class="kicker">法令</p>
@@ -35,9 +35,11 @@
 </header>
 
 {% if law.end %}
-<div class="notice warn" role="note"><strong class="notice-head">今は効力のない法令です</strong>{{ m.end_text(law.end, amending_label(law.end.relation), u('laws', law.end.relation['from']['id'])) }}</div>
+<div class="notice warn" role="note"><strong class="notice-head">{{ law.end_name }}です</strong>{{ m.end_text(law, amending_label(law.end.relation), u('laws', law.end.relation['from']['id']), u('laws', law.rid, 'v', law.latest.id) if law.end_conditions else '') }}</div>
 {% endif %}
 {% if law.end and cur %}
+{% elif law.end and law.revs and not law.confirmed %}
+<div class="notice warn" role="note"><strong class="notice-head">最後の条文は掲載していない</strong>制定から{{ law.end.verb }}までの改正をすべて収録したかを確認していないため、収録した版が最後の条文か不明です。収録した版の全文は、改正の年表から読めます。</div>
 {% elif not law.revs %}
 <div class="notice warn" role="note"><strong class="notice-head">今の条文はまだ掲載していない</strong>施行日が確定しない等の理由で、今の条文とする版がありません。</div>
 {% elif not law.confirmed %}
@@ -51,7 +53,7 @@
 
 {% if cur %}
 <p class="current-line"><span class="chip">{{ law.shown_name }}</span> {{ jp(cur.date) }}施行の版（{{ cur.name }}）</p>
-{{ m.conditions_notice(cur, u('laws', law.rid, 'v', cur.id)) }}
+{% if not law.end_conditions %}{{ m.conditions_notice(cur, u('laws', law.rid, 'v', cur.id)) }}{% endif %}
 
 {% if full %}
 <section class="block">
