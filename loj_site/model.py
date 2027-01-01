@@ -197,7 +197,6 @@ class Law:
     coverage_date: str | None
     sources: dict
     end: End | None = None             # 効力の終了。効力のある法令ではNone
-    copies: dict[str, tuple[str, int]] = field(default_factory=dict)   # サイトに写しを置いた資料。`{SHA-256: (サイト内のURL, 大きさ)}`
 
     @property
     def confirmed(self) -> bool:
@@ -272,17 +271,16 @@ class Law:
     def artifact_files(self, src: dict, digests: list[str] | None) -> list[dict]:
         """根拠が指す資料の実体（`sources.artifacts`）。
 
-        サイトに置いた写しへ、なければ共通アーカイブへのリンクとともに返す（docs/policy.md「出典の資料」）。
+        PDF・画像は共通アーカイブの複製へ、ほかはアーカイブへのリンクとともに返す（docs/policy.md「出典の資料」）。
         """
         out = []
         for a in so.artifacts(src, digests):
             sha = a["digest"].removeprefix("sha256:")
-            copy, copy_size = self.copies.get(sha, (None, None))
+            url, viewable = so.link(a)
             kind = a["mediaType"].rpartition("/")[2].upper()
-            bytes_ = a.get("size") or copy_size
-            size = f"、{bytes_ / 1_000_000:.1f} MB" if bytes_ else ""
-            out.append({"path": a.get("part") or src.get("title", ""), "url": copy or f"{so.ARCHIVE}{sha}.bin", "sha256": sha,
-                        "note": f"{kind}{size}" + ("" if copy else "。ファイル名の末尾は.bin"), "copied": bool(copy)})
+            size = f"、{a['size'] / 1_000_000:.1f} MB" if a.get("size") else ""
+            out.append({"path": a.get("part") or src.get("title", ""), "url": url, "sha256": sha,
+                        "note": f"{kind}{size}" + ("" if viewable else "。ファイル名の末尾は.bin"), "viewable": viewable})
         return out
 
     def source_refs(self, refs: list[dict]) -> list[dict]:
