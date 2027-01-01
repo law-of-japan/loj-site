@@ -37,7 +37,7 @@ python -m http.server 8000 --directory dist
 
 - 載せる法令・公開のURL（`origin`・`basePath`）は`config.json`で決める。手元で見るときは`--base-path ""`で上書きする。
 - 版パッケージは[検査器](#検査器)で検査して読む。載せる版が検査に合格しないとき、表示に対応していない構造があるときは、生成を止める（[docs/policy.md](docs/policy.md#検査と表示できない構造)）。
-- 出典のPDF・画像の写しを、共通アーカイブから取得して`dist/sources/`に置く。取得したものは`.sources/`に残し、次からは使い回す。取得できないときは、アーカイブへリンクする（[docs/policy.md](docs/policy.md#出典の資料)）。
+- 出典のPDF・画像は、共通アーカイブの複製へ直接リンクする。写しは置かない（[docs/policy.md](docs/policy.md#出典の資料)）。
 - 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
 - 収録確認日は、法令リポジトリのgitの履歴から読む（`coverage`を今の内容にしたcommitの日）。浅いcheckoutでは正しく出ない。
 - 範囲の削除条のように`:`を含むノードIDのページは、Windowsでは作れないので止まる（WSLかCIで作る）。民法（第十四条〜第十八条）や皇室典範（第十二条及び第十三条）が当たるので、公開の設定（`config.json`）のままではWindowsで生成できない。CIでも、生成はLinuxだけで確かめる。
@@ -66,7 +66,7 @@ python -m http.server 8000 --directory dist
 | `loj_site/assets/` | CSS・JavaScript・アイコン。`dads/`はデジタル庁デザインシステムのトークン（編集しない） |
 | `loj_site/history.py` | 履歴マニフェストから掲載する版を選んで施行日の順に並べる（`select`）。今日の日付での今の版（`current`） |
 | `loj_site/validator.py` | 検査器（loj-validator）の取得（`fetch`）と、版パッケージを検査して意味ASTを読む処理（`read_ast`） |
-| `loj_site/sources.py` | 出典の資料の写しの取得（`fetch`）。共通アーカイブから`.sources/`に取得し、SHA-256を確かめる |
+| `loj_site/sources.py` | 出典の資料の実体の読み取りと、そのリンク先（共通アーカイブとその複製） |
 | `validator.json` | 使う検査器の版と、OSごとのSHA-256 |
 | `loj_site/changes.py` | 版とその基礎の版の変更の一覧（`changes`。本則と附則を組ごとに比べる）、概要（`summary`）、変更が小さいときの一言（`headline`） |
 | `docs/policy.md` | 閲覧サイトの方針と、検討中の論点 |

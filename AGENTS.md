@@ -20,7 +20,7 @@ python -m unittest discover -s tests -v
 python -m loj_site.build --root .. --out dist --base-path ""
 ```
 
-- 生成は、出典のPDF・画像を共通アーカイブから取得する（`.sources/`に残し、次からは使い回す）。取得できなくても止まらず、アーカイブへのリンクになるので、`dist/sources/`に写しが置かれたことを確かめる。試験は通信しない。
+- 生成と試験は、出典のPDF・画像を取得しない（共通アーカイブの複製へリンクするだけである）。
 - 祝日法の正本で確かめる試験は、`../19480720-law-178`・`../loj-registry`・`../loj-notes`にcheckoutがあるときだけ動く。手元で飛ばされていないことを確かめる。
 - 生成したページで内部リンクが壊れていないこと、`id`が重複していないことは`tests/test_build.py`が確かめる。
 - 版パッケージを読む試験は、`python -m loj_site.validator`で取得した検査器が要る。Markdownの見本は、`tests/packages.py`で検査器に通して読む。検査に合格しない見本を使わない。ないと飛ばすので、手元で飛ばされていないことを確かめる。CIでは`LOJ_REQUIRE_VALIDATOR=1`で、飛ばさずに失敗させる。
