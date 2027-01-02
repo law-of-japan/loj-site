@@ -182,6 +182,22 @@ def load_end(history: dict, today: dt.date) -> End | None:
     return End(date, END_VERBS[entry["type"]], relation)
 
 
+def check_survival(rid: str, end: End | None, latest: Rev | None, declared: bool | None) -> bool:
+    """終了の後も効力のある規定が残っている場合がある法令か。設定（`config.json`の`survivingProvisions`）で決める。
+
+    最後の版の適用の条件には、終了の後の適用の定めも、終了の前の改正の経過措置も書かれ、正本からは区別できない（loj-spec HIST-07）。
+    要るのに設定がない法令では止める。黙ってどちらかに決めると、残る効力をないと、又はない効力を残っていると示すためである。
+    要らない設定でも止める。「定めの原文」へのリンクの先がないためである。
+    """
+    needed = bool(end and latest and latest.conditions)
+    if needed and declared is None:
+        raise Unsupported(f"効力の終わった法令の最後の版に適用の条件がある。終了の後の適用の定めかを確かめて、"
+                          f"設定の`survivingProvisions`にtrueかfalseで書く: {rid}")
+    if not needed and declared is not None:
+        raise Unsupported(f"設定の`survivingProvisions`にあるが、効力が終わり、最後の版に適用の条件がある法令ではない: {rid}")
+    return bool(declared)
+
+
 @dataclass
 class Law:
     rid: str
@@ -197,6 +213,7 @@ class Law:
     coverage_date: str | None
     sources: dict
     end: End | None = None             # 効力の終了。効力のある法令ではNone
+    may_survive: bool = False          # 終了の後も効力のある規定が残っている場合がある法令か（`check_survival`）
 
     @property
     def confirmed(self) -> bool:
@@ -220,17 +237,9 @@ class Law:
         return "最後の条文" if self.end else "今の条文"
 
     @property
-    def end_conditions(self) -> bool:
-        """効力の終了が記録され、最後の版に適用の条件（経過措置等）がある法令か。
-
-        廃止の後も一部の規定が働く場合があるので、効力がないと言い切らない（docs/policy.md「効力のない法令」）。
-        """
-        return bool(self.end and self.latest and self.latest.conditions)
-
-    @property
     def end_name(self) -> str:
         """効力の終了が記録された法令の呼び方。"""
-        return f"{self.end.verb}された法令" if self.end_conditions else "今は効力のない法令"
+        return f"{self.end.verb}された法令" if self.may_survive else "今は効力のない法令"
 
     @property
     def gap(self) -> Rev | None:
@@ -358,7 +367,8 @@ def load_previous(data: dict, registry: dict[str, dict]) -> dict | None:
     return {"id": old["id"], "label": label}
 
 
-def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | None, today: dt.date) -> Law:
+def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | None, today: dt.date,
+             survives: bool | None = None) -> Law:
     repo = os.path.join(root, rid)
     history = load_yaml(os.path.join(repo, "history.yaml"))
     plan = hi.select(history)
@@ -410,15 +420,17 @@ def load_law(root: str, rid: str, registry: dict[str, dict], notes_root: str | N
         if "reason" in note:
             rev.reason = note["reason"]
 
-    latest = hi.current(plan, today)
+    found = hi.current(plan, today)
+    latest = next((r for r in revs if found and r.id == found["id"]), None)
+    end = load_end(history, today)
     return Law(
         rid=rid, root=repo, record=record, history=history, revs=revs, unlisted=plan.unlisted,
         undated=[load_rev(data, -1) for data in plan.undated],
-        latest=next((r for r in revs if latest and r.id == latest["id"]), None),
+        latest=latest,
         repo_url=f"https://{location}", commit=(git(repo, "rev-parse", "HEAD") or "").strip() or None,
         coverage_date=coverage_confirmed_on(repo),
         sources={s["id"]: s for s in history.get("sources", [])},
-        end=load_end(history, today),
+        end=end, may_survive=check_survival(rid, end, latest, survives),
     )
 
 

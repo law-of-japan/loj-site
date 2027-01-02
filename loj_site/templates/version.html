@@ -13,7 +13,7 @@
 </header>
 
 {% if law.end %}
-<div class="band diff" role="note"><strong>{{ law.end_name }}{% if cur and rev.id == cur.id %}の、最後の条文の版{% endif %}です。</strong>{{ m.end_text(law, amending_label(law.end.relation), u('laws', law.end.relation['from']['id']), u('laws', law.rid, 'v', law.latest.id) if law.end_conditions else '') }}
+<div class="band diff" role="note"><strong>{{ law.end_name }}{% if cur and rev.id == cur.id %}の、最後の条文の版{% endif %}です。</strong>{{ m.end_text(law, amending_label(law.end.relation), u('laws', law.end.relation['from']['id']), u('laws', law.rid, 'v', law.latest.id) if law.may_survive else '') }}
   {%- if rev.undated %}この版の施行日は未確認です。
   {%- elif not law.confirmed %}これは{{ jp(rev.date) }}に施行された版です。
   {%- elif rev.next %}これは{{ jp(rev.date) }}から{{ jp(rev.next.date) }}の前日までの条文です。{% endif %}
@@ -34,7 +34,7 @@
 <div class="band diff" role="note"><strong>まだ施行されていない版です。</strong>{{ jp(rev.date) }}に施行されます。</div>
 {% endif %}
 
-{% if not (law.end_conditions and rev.id == law.latest.id) %}{{ m.conditions_notice(rev, "") }}{% endif %}
+{% if not (law.may_survive and rev.id == law.latest.id) %}{{ m.conditions_notice(rev, "") }}{% endif %}
 
 {% if not rev.undated %}
 <nav class="pager" aria-label="前後の版">

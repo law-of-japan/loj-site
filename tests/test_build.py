@@ -1773,7 +1773,8 @@ class OldPenalCodeSite(unittest.TestCase):
                 data["coverage"]["state"] = state
             return data
         with mock.patch.object(model, "load_yaml", patched):
-            laws, site = b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL]), dt.date(2027, 1, 2))
+            laws, site = b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL], surviving={OLD_PENAL: True}),
+                                  dt.date(2027, 1, 2))
         return out, laws[0], site
 
     @classmethod
@@ -1851,6 +1852,29 @@ class OldPenalCodeSite(unittest.TestCase):
                 self.assertEqual(broken_links(out), [])
 
 
+@pk.needs_validator
+@unittest.skipUnless(HAVE_OLD_PENAL, "明治13年布告の刑法・登録台帳のcheckoutがない")
+class OldPenalCodeWithoutSurvival(unittest.TestCase):
+    """最後の版の適用の条件が、終了の前の改正の経過措置だけの法令（設定が`false`）の表示。正本は明治13年布告の刑法を借りる。"""
+
+    def test_said_to_have_no_effect(self):
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
+        b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL], surviving={OLD_PENAL: False}), dt.date(2027, 1, 2))
+        with open(os.path.join(out, "laws", OLD_PENAL, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn("今は効力のない法令です</strong>", page)
+        self.assertNotIn("効力のある規定が残っている", page)
+        with open(os.path.join(out, "laws", OLD_PENAL, "v", OldPenalCodeSite.LAST, "index.html"), encoding="utf-8") as f:
+            self.assertIn("適用に特別の定めがあります", f.read())
+
+    def test_undeclared_stops(self):
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
+        with self.assertRaisesRegex(model.Unsupported, "survivingProvisions"):
+            b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL]), dt.date(2027, 1, 2))
+
+
 class EndOfLaw(unittest.TestCase):
     """効力の終了の読み取り。表示を決めていない形では止める（docs/policy.md「効力のない法令」）。"""
 
@@ -1891,6 +1915,20 @@ class EndOfLaw(unittest.TestCase):
                               ("後の版", self.history(revisions=h["revisions"] + [later]))):
             with self.subTest(name), self.assertRaises(model.Unsupported):
                 model.load_end(history, self.TODAY)
+
+    def test_survival_is_declared(self):
+        """終了の後も効力が残りうるかは、設定で決める。要るのにない設定、要らない設定では止める。"""
+        end = model.End("1908-10-01", "廃止", {})
+        plain, limited = mock.Mock(conditions=[]), mock.Mock(conditions=[{"text": "条件"}])
+        for declared in (True, False):
+            self.assertIs(model.check_survival("x", end, limited, declared), declared)
+        for e, rev in ((None, None), (None, limited), (end, None), (end, plain)):
+            self.assertIs(model.check_survival("x", e, rev, None), False)
+            for declared in (True, False):
+                with self.assertRaises(model.Unsupported):
+                    model.check_survival("x", e, rev, declared)
+        with self.assertRaisesRegex(model.Unsupported, "survivingProvisions"):
+            model.check_survival("x", end, limited, None)
 
 
 @pk.needs_validator

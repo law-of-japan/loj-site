@@ -15,7 +15,7 @@
 </header>
 
 {% if law.end %}
-<div class="band diff" role="note"><strong>{{ law.end_name }}の条文です。</strong>{{ m.end_text(law, amending_label(law.end.relation), u('laws', law.end.relation['from']['id']), u('laws', law.rid, 'v', law.latest.id) if law.end_conditions else '') }}
+<div class="band diff" role="note"><strong>{{ law.end_name }}の条文です。</strong>{{ m.end_text(law, amending_label(law.end.relation), u('laws', law.end.relation['from']['id']), u('laws', law.rid, 'v', law.latest.id) if law.may_survive else '') }}
   {%- if fixed and same == "different" %}これは{{ rev.when }}の条文で、最後の条文とは異なります。<a href="{{ u('laws', law.rid, 'text', unit.id) }}">最後の条文を見る</a>
   {%- elif fixed and same == "absent" %}最後の条文には、この番号の{{ '条' if unit.node.kind == 'article' else '項' }}がありません。
   {%- elif fixed and not law.confirmed %}これは{{ rev.when }}の条文で、最後の条文と同じか不明です。{% endif %}</div>
@@ -35,7 +35,7 @@
   {% endif %}
 {% endif %}
 
-{% if not (law.end_conditions and rev.id == law.latest.id) %}{{ m.conditions_notice(rev, u('laws', law.rid, 'v', rev.id)) }}{% endif %}
+{% if not (law.may_survive and rev.id == law.latest.id) %}{{ m.conditions_notice(rev, u('laws', law.rid, 'v', rev.id)) }}{% endif %}
 
 <div class="law-text unit">{{ m.node(unit.node, top=2, from_depth=unit.node.depth, sources=u('laws', law.rid, 'v', rev.id) ~ '#sources') }}</div>
 

@@ -36,6 +36,7 @@ python -m http.server 8000 --directory dist
 ```
 
 - 載せる法令・公開のURL（`origin`・`basePath`）は`config.json`で決める。手元で見るときは`--base-path ""`で上書きする。
+- 効力の終わった法令で、最後の版に適用の条件があるものは、終了の後も効力のある規定が残りうるかを、`config.json`の`survivingProvisions`に`true`か`false`で書く。書かないと生成を止める（[docs/policy.md](docs/policy.md#効力のない法令)）。
 - 版パッケージは[検査器](#検査器)で検査して読む。載せる版が検査に合格しないとき、表示に対応していない構造があるときは、生成を止める（[docs/policy.md](docs/policy.md#検査と表示できない構造)）。
 - 出典のPDF・画像は、共通アーカイブの複製へ直接リンクする。写しは置かない（[docs/policy.md](docs/policy.md#出典の資料)）。
 - 今の版は日本時間の今日で選ぶ。`--today YYYY-MM-DD`で変えられる。
