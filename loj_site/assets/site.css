@@ -362,8 +362,22 @@ main { max-width: 52em; margin: 0 auto; padding: 1.25em 1.5em 5em; }
 }
 .btn.primary { background: var(--accent); color: var(--paper); font-weight: 700; }
 @media (hover: hover) { .btn:hover { text-decoration: underline; text-underline-offset: calc(3 / 16 * 1rem); } }
-.share { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; margin: 1.25em 0; }
-.copied { color: var(--ok); font-size: 0.9375rem; }
+/* copying a link: the button's words are the site's own, not copied with the text. Without JavaScript the buttons do nothing */
+.share { display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; margin: 1.25em 0; user-select: none; -webkit-user-select: none; }
+html:not([data-js]) .share { display: none; }
+/* the label and コピーしました lie in the same cell, so that the button keeps its size when they are switched.
+   The label is only made transparent: it stays the button's name */
+.btn.copy { display: inline-grid; align-items: center; line-height: var(--line-height-130); text-align: left; }
+.copy-label, .copy-done { grid-area: 1 / 1; display: flex; align-items: center; gap: 0.4em; }
+.copy-done { justify-content: center; visibility: hidden; }
+.btn[data-copied] .copy-label { opacity: 0; }
+.btn[data-copied] .copy-done { visibility: visible; }
+.ticon-link { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 14a4.5 4.5 0 0 0 6.4 0l3.5-3.5a4.5 4.5 0 0 0-6.4-6.4L12 5.6M14 10a4.5 4.5 0 0 0-6.4 0l-3.5 3.5a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.ticon-check { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m4.5 12.5 5 5 10-11' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* read out only, as the button itself shows it; when the link could not be copied, shown with the URL to select */
+.copied:not([data-failed]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.copied[data-failed] { flex-basis: 100%; color: var(--ng); font-size: 0.9375rem; }
+.copy-url { color: var(--ink); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .pager { display: flex; justify-content: space-between; gap: 1em; margin: 1em 0; }
 
 /* comparison */

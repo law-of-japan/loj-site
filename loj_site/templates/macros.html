@@ -145,11 +145,21 @@
 </ul>
 {% endmacro %}
 
-{# `current_url`は、今の条文に当たるページがないときは`None`にし、ボタンを出さない。 #}
-{% macro share(current_url, fixed_url, current_name="今の条文") %}
+{# リンクをコピーするボタン（docs/policy.md「リンクのコピー」）。押した後の表示（copy-done）は、ボタンの幅を変えないよう
+   はじめから重ねておき、site.jsが付ける印（data-copied）で見せる。ボタンの名前は、その間も変えない。 #}
+{% macro copy_button(url, label) %}
+<button type="button" class="btn copy" data-copy="{{ url }}"><span class="copy-label"><span class="ticon ticon-link" aria-hidden="true"></span>{{ label }}</span><span class="copy-done" aria-hidden="true"><span class="ticon ticon-check"></span>コピーしました</span></button>
+{%- endmacro %}
+
+{# `links`は(URL, ボタンの文言)の列。 #}
+{% macro share(links) %}
 <div class="share" data-share>
-  {% if current_url %}<button type="button" class="btn" data-copy="{{ current_url }}">{{ current_name }}のリンクをコピー</button>{% endif %}
-  {% if fixed_url %}<button type="button" class="btn" data-copy="{{ fixed_url }}">この版に固定したリンクをコピー</button>{% endif %}
+  {% for url, label in links %}
+  {{ copy_button(url, label) }}
+  {% endfor %}
   <span class="copied" role="status" aria-live="polite"></span>
 </div>
 {% endmacro %}
+
+{# 版に固定したリンクのボタンの文言。長くならないよう、和暦は添えない。 #}
+{% macro copy_rev_label(rev) %}{% if rev.undated %}施行日未確認の版{% else %}{{ jp(rev.date, False) }}施行の版{% endif %}のリンクをコピー{% endmacro %}

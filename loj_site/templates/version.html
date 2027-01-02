@@ -82,7 +82,7 @@
 <p class="more">この版を作った改正: <a href="{{ u('laws', law.rid, 'amendments', rev.relation['from']['id']) }}">{{ amending_label(rev.relation) }}</a></p>
 {% endif %}
 
-{{ m.share(cfg.abs('laws', law.rid) if cur else None, cfg.abs('laws', law.rid, 'v', rev.id), law.shown_name) }}
+{{ m.share([(cfg.abs('laws', law.rid, 'v', rev.id), m.copy_rev_label(rev))]) }}
 
 <section class="block" id="sources">
   <h2>出典</h2>

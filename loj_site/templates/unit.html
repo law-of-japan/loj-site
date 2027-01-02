@@ -39,7 +39,9 @@
 
 <div class="law-text unit">{{ m.node(unit.node, top=2, from_depth=unit.node.depth, sources=u('laws', law.rid, 'v', rev.id) ~ '#sources') }}</div>
 
-{{ m.share(cfg.abs('laws', law.rid, 'text', unit.id) if not fixed or same in ("same", "different") else None, cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id), law.shown_name) }}
+{# 今の条文のリンクは、今の条文のページにだけ出す（docs/policy.md「リンクのコピー」） #}
+{% set rev_link = (cfg.abs('laws', law.rid, 'v', rev.id, 'text', unit.id), m.copy_rev_label(rev)) %}
+{{ m.share([rev_link] if fixed or law.end else [(cfg.abs('laws', law.rid, 'text', unit.id), '今の条文のリンクをコピー'), rev_link]) }}
 
 <nav class="pager" aria-label="前後">
   {% if prev_unit %}<a rel="prev" href="{{ here_link(prev_unit.id) }}">← {{ prev_unit.label }}</a>{% else %}<span></span>{% endif %}
