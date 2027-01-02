@@ -146,9 +146,9 @@
 {% endmacro %}
 
 {# リンクをコピーするボタン（docs/policy.md「リンクのコピー」）。押した後の表示（copy-done）は、ボタンの幅を変えないよう
-   はじめから重ねておき、site.jsが付ける印（data-copied）で見せる。ボタンの名前は、その間も変えない。 #}
-{% macro copy_button(url, label) %}
-<button type="button" class="btn copy" data-copy="{{ url }}"><span class="copy-label"><span class="ticon ticon-link" aria-hidden="true"></span>{{ label }}</span><span class="copy-done" aria-hidden="true"><span class="ticon ticon-check"></span>コピーしました</span></button>
+   はじめから重ねておき、site.jsが付ける印（data-copied）で見せる。ボタンの名前は、その間も変えない。`cls`は見た目で、本文の横に並ぶリンクと揃えるときは`textlink`とする。 #}
+{% macro copy_button(url, label, cls="btn") %}
+<button type="button" class="{{ cls }} copy" data-copy="{{ url }}"><span class="copy-label"><span class="ticon ticon-link" aria-hidden="true"></span>{{ label }}</span><span class="copy-done" aria-hidden="true"><span class="ticon ticon-check"></span>コピーしました</span></button>
 {%- endmacro %}
 
 {# `links`は(URL, ボタンの文言)の列。 #}
@@ -157,9 +157,12 @@
   {% for url, label in links %}
   {{ copy_button(url, label) }}
   {% endfor %}
-  <span class="copied" role="status" aria-live="polite"></span>
+  {{ copied() }}
 </div>
 {% endmacro %}
+
+{# コピーの結果を知らせる場所。`data-share`の要素ごとに一つ置く。 #}
+{% macro copied() %}<span class="copied" role="status" aria-live="polite"></span>{% endmacro %}
 
 {# 版に固定したリンクのボタンの文言。長くならないよう、和暦は添えない。 #}
 {% macro copy_rev_label(rev) %}{% if rev.undated %}施行日未確認の版{% else %}{{ jp(rev.date, False) }}施行の版{% endif %}のリンクをコピー{% endmacro %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "macros.html" as m %}
 {% block title %}{{ amending_label(rel) }}による{{ law.title }}の改正{% endblock %}
-{% block description %}{{ amending_label(rel) }}による{{ law.title }}の改正（{{ jp(rev.date) }}施行）の新旧対照と記録です。{% endblock %}
+{% block description %}{{ amending_label(rel) }}による{{ law.title }}の改正（{% if promulgated.value and (promulgated.verification or {}).state != 'unverified' %}{{ jp(promulgated.value) }}公布、{% endif %}{{ jp(rev.date) }}施行）の{% if compare is not none %}新旧対照と{% endif %}記録です。{% endblock %}
 {% block crumbs %}
 <nav class="crumbs" aria-label="現在地"><a href="{{ u('laws', law.rid) }}">{{ law.title }}</a> › 改正 › {{ jp(rev.date) }}施行</nav>
 {% endblock %}
@@ -34,6 +34,9 @@
 </section>
 {% endif %}
 
+{% set here = cfg.abs('laws', law.rid, 'amendments', rel['from']['id']) %}
+{{ m.share([(here, 'この改正のリンクをコピー')]) }}
+
 <section class="block">
   <h2>新旧対照</h2>
   {% if compare is none %}
@@ -43,7 +46,8 @@
   <p class="note">改正の前後の本文を比較したもので、改正法の改正規定そのものではありません。</p>
   {% endif %}
   {% for c in compare or [] %}
-  <div class="cmp">
+  {# idは条のノードID。この条の対照へのリンク（docs/policy.md「リンクのコピー」）が指す #}
+  <div class="cmp" id="{{ c.id }}">
     <h3>{{ c.label }}{% if c.state == "added" and not c.is_deleted %} <span class="chip add">新設</span>{% elif c.state == "deleted" %} <span class="chip del">削除</span>{% endif %}</h3>
     <table class="cmp-table">
       <thead><tr><th scope="col">改正前</th><th scope="col">改正後</th></tr></thead>
@@ -62,10 +66,12 @@
       {% endfor %}
       </tbody>
     </table>
-    <p class="cmp-links">
+    <div class="cmp-links" data-share>
       {% if c.state != "added" %}<a href="{{ u('laws', law.rid, 'v', rev.prev.id, 'text', c.id) }}">改正前の{{ c.label }}</a>{% endif %}
       {% if c.state != "deleted" %}<a href="{{ u('laws', law.rid, 'v', rev.id, 'text', c.id) }}">改正後の{{ c.label }}</a>{% endif %}
-    </p>
+      {{ m.copy_button(here ~ '#' ~ c.id, c.label ~ 'の対照のリンクをコピー', 'textlink') }}
+      {{ m.copied() }}
+    </div>
   </div>
   {% endfor %}
 </section>

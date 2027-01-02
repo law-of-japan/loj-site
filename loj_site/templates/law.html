@@ -87,6 +87,8 @@
 {% endif %}
 {% endif %}
 
+{{ m.share([(cfg.abs('laws', law.rid), 'この法令のリンクをコピー')]) }}
+
 {% if law.revs %}
 <section class="block">
   <h2>改正の年表</h2>
