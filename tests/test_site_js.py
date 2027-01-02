@@ -241,19 +241,33 @@ class PendingNotice(Browser):
 
 
 # リンクをコピー（data-copy）
-SHARE = """
+def copy_button(url, label):
+    return (f'<button type="button" class="btn copy" data-copy="{url}"><span class="copy-label">'
+            f'<span class="ticon ticon-link" aria-hidden="true"></span>{label}</span><span class="copy-done" aria-hidden="true">'
+            '<span class="ticon ticon-check"></span>コピーしました</span></button>')
+
+
+SHARE = f"""
+<style>{(ASSETS / "site.css").read_text(encoding="utf-8")}</style>
 <div class="share" data-share>
-  <button type="button" class="btn" data-copy="https://example.org/laws/x/text/main/article/1/">今の条文のリンクをコピー</button>
-  <button type="button" class="btn" data-copy="https://example.org/laws/x/v/abc/text/main/article/1/">この版に固定したリンクをコピー</button>
+  {copy_button("https://example.org/laws/x/text/main/article/1/", "今の条文のリンクをコピー")}
+  {copy_button("https://example.org/laws/x/v/abc/text/main/article/1/", "2020年1月1日施行の版のリンクをコピー")}
   <span class="copied" role="status" aria-live="polite"></span>
 </div>
 """
+JS_ON = "document.documentElement.setAttribute('data-js','');"   # theme.jsが付ける印
 COPY = """
+const share = document.querySelector('.share');
 const bs = document.querySelectorAll('[data-copy]');
+const out = document.querySelector('.copied');
+const state = () => ({done: [...bs].map((b) => getComputedStyle(b.querySelector('.copy-done')).visibility === 'visible'),
+                      label: [...bs].map((b) => getComputedStyle(b.querySelector('.copy-label')).opacity === '1'),
+                      text: out.textContent, size: [share.offsetHeight, ...[...bs].map((b) => b.offsetWidth)]});
+r.before = state();
 bs[1].click();
 await wait(100);
 r.copied = window.__copied ?? null;
-r.text = document.querySelector('.copied').textContent;
+r.after = state();
 """
 
 
@@ -263,16 +277,39 @@ def clipboard(write):
 
 class CopyLink(Browser):
     URL = "https://example.org/laws/x/v/abc/text/main/article/1/"
+    WRITE = JS_ON + clipboard("async (t)=>{window.__copied=t;}")
 
     def test_copies_the_url(self):
-        r, _ = self.run_probe(SHARE, setup=clipboard("async (t)=>{window.__copied=t;}"), after=COPY)
-        self.assertEqual(r, {"copied": self.URL, "text": "コピーしました: " + self.URL})
+        """押したボタンだけが「コピーしました」に替わり、大きさは変わらず、しばらくすると戻る。"""
+        r, _ = self.run_probe(SHARE, setup=self.WRITE, after=COPY + "await wait(2200); r.later = state();")
+        size = r["before"]["size"]
+        self.assertTrue(all(size))
+        self.assertEqual(r["copied"], self.URL)
+        self.assertEqual(r["after"], {"done": [False, True], "label": [True, False], "text": "コピーしました", "size": size})
+        self.assertEqual(r["before"], {"done": [False, False], "label": [True, True], "text": "", "size": size})
+        self.assertEqual(r["later"], r["before"])
+
+    def test_only_the_last_button_is_marked(self):
+        r, _ = self.run_probe(SHARE, setup=self.WRITE, after=COPY + "bs[0].click(); await wait(100); r.next = state();")
+        self.assertEqual(r["next"]["done"], [True, False])
 
     def test_shows_the_url_when_it_cannot_copy(self):
         for write in ("()=>{throw new Error('denied');}", "async ()=>{throw new Error('denied');}"):
             with self.subTest(write=write):
-                r, _ = self.run_probe(SHARE, setup=clipboard(write), after=COPY)
-                self.assertEqual(r, {"copied": None, "text": self.URL})
+                r, _ = self.run_probe(SHARE, setup=JS_ON + clipboard(write), after=COPY + """
+r.shown = out.offsetWidth > 1;
+r.select = getComputedStyle(out.querySelector('.copy-url')).userSelect;
+r.url = out.querySelector('.copy-url').textContent;
+""")
+                self.assertIsNone(r["copied"])
+                self.assertEqual(r["after"]["done"], [False, False])
+                self.assertEqual(r["after"]["text"], "コピーできませんでした: " + self.URL)
+                self.assertEqual((r["shown"], r["select"], r["url"]), (True, "all", self.URL))
+
+    def test_hidden_without_javascript(self):
+        """JavaScriptが動かない（theme.jsの印がない）ときは、動かないボタンを出さない。"""
+        r, _ = self.run_probe(SHARE, after="r.display = getComputedStyle(document.querySelector('.share')).display;")
+        self.assertEqual(r["display"], "none")
 
 
 # 日付で引く（data-at）

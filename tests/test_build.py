@@ -29,6 +29,12 @@ HAVE = all(os.path.isdir(os.path.join(ROOT, n)) for n in (LAW, "loj-registry", "
 
 @pk.needs_validator
 @unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
+def copy_links(html: str) -> list[tuple[str, str]]:
+    """リンクをコピーするボタンの(URL, 文言)。押した後の表示は除く。"""
+    return [(url, re.sub(r"<[^>]+>", "", label)) for url, label in
+            re.findall(r'data-copy="([^"]*)"><span class="copy-label">(.*?)</span><span class="copy-done"', html)]
+
+
 class HolidaySite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -143,12 +149,26 @@ class HolidaySite(unittest.TestCase):
         version = self.read("laws", LAW, "v", "9m198xvh", "index.html")
         self.assertIn("2019年（令和元年）5月1日施行の版（平成二十九年法律第六十三号による改正後）", version)
 
+    def test_copy_links(self):
+        """今の条文のリンクは今の条文の条ページにだけ出し、版のページではその版のリンクだけを出す（docs/policy.md「リンクのコピー」）。"""
+        base = f"https://example.org/base/laws/{LAW}/"
+        old, cur = "ry273we4", "1n7ncr7s"
+        unit = ("text", "main", "article", "2")
+        self.assertEqual(copy_links(self.read("laws", LAW, *unit, "index.html")), [
+            (base + "text/main/article/2/", "今の条文のリンクをコピー"),
+            (base + f"v/{cur}/text/main/article/2/", "2020年1月1日施行の版のリンクをコピー")])
+        for rev, label in ((old, "1948年7月20日施行の版のリンクをコピー"), (cur, "2020年1月1日施行の版のリンクをコピー")):
+            with self.subTest(rev=rev):
+                self.assertEqual(copy_links(self.read("laws", LAW, "v", rev, "index.html")), [(base + f"v/{rev}/", label)])
+                self.assertEqual(copy_links(self.read("laws", LAW, "v", rev, *unit, "index.html")),
+                                 [(base + f"v/{rev}/text/main/article/2/", label)])
+
     def test_site_js_marks_of_share_and_date(self):
         """site.jsの使う印（共有・日付で引く）。tests/test_site_js.pyの試験のページはこれと同じ印で作る。"""
         unit = self.read("laws", LAW, "text", "main", "article", "2", "index.html")
         share = unit[unit.index('<div class="share" data-share>'):]
         share = share[:share.index("</div>")]
-        self.assertIn('<button type="button" class="btn" data-copy="https://example.org/base/laws/19480720-law-178/text/main/article/2/">',
+        self.assertIn('<button type="button" class="btn copy" data-copy="https://example.org/base/laws/19480720-law-178/text/main/article/2/">',
                       share)
         self.assertIn('<span class="copied" role="status" aria-live="polite"></span>', share)
         at = self.read("laws", LAW, "at", "index.html")
@@ -631,7 +651,7 @@ coverage:
         self.assertIn('<meta name="robots" content="noindex">', html)
         self.assertNotIn("の変遷</h2>", html)
         self.assertNotIn("今の条文のリンクをコピー", html)
-        self.assertIn("この版に固定したリンクをコピー", html)
+        self.assertEqual([label for _, label in copy_links(html)], ["施行日未確認の版のリンクをコピー"])
         self.assertNotIn(f"/laws/{self.RID}/text/", html)
 
     def test_undated_amended_revision_has_no_amendment_page(self):
@@ -1643,6 +1663,15 @@ class OldBasicActOnEducationSite(unittest.TestCase):
 
     def test_bands(self):
         self.assertIn("今は効力のない法令の、最後の条文の版です。", self.law("v", self.REV))
+
+    def test_copy_link_of_the_last_text(self):
+        """最後の条文のページでは、変わることのない版のリンクだけを出す（docs/policy.md「リンクのコピー」）。"""
+        for page in (("text", "main", "article", "1"), ("v", self.REV, "text", "main", "article", "1")):
+            with self.subTest(page=page):
+                links = copy_links(self.law(*page))
+                self.assertEqual(len(links), 1)
+                self.assertTrue(links[0][0].endswith(f"/v/{self.REV}/text/main/article/1/"), links)
+                self.assertRegex(links[0][1], r"^\d+年\d+月\d+日施行の版のリンクをコピー$")
         for parts in (("text", "main", "article", "1"), ("v", self.REV, "text", "main", "article", "1")):
             with self.subTest(parts=parts):
                 page = self.law(*parts)

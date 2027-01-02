@@ -120,17 +120,40 @@
     }
   }
 
-  // 共有: リンクをコピーする
-  for (const btn of document.querySelectorAll("[data-copy]")) {
-    btn.addEventListener("click", async () => {
-      const out = btn.closest("[data-share]").querySelector(".copied");
-      try {
-        await navigator.clipboard.writeText(btn.dataset.copy);
-        out.textContent = "コピーしました: " + btn.dataset.copy;
-      } catch {
-        out.textContent = btn.dataset.copy;
-      }
-    });
+  // 共有: リンクをコピーする（docs/policy.md「リンクのコピー」）。
+  // コピーできたら、ボタンの見た目をしばらく替え（data-copied）、読み上げにだけ文で知らせる。
+  // できなければ、選んで写せるようにURLを出す（data-failed）
+  for (const share of document.querySelectorAll("[data-share]")) {
+    const out = share.querySelector(".copied");
+    let timer;
+    const reset = () => {
+      clearTimeout(timer);
+      for (const b of share.querySelectorAll("[data-copied]")) b.removeAttribute("data-copied");
+      out.removeAttribute("data-failed");
+      out.textContent = "";
+    };
+    for (const btn of share.querySelectorAll("[data-copy]")) {
+      btn.addEventListener("click", async () => {
+        let ok = true;
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+        } catch {
+          ok = false;
+        }
+        reset();
+        if (ok) {
+          btn.setAttribute("data-copied", "");
+          out.textContent = "コピーしました";
+          timer = setTimeout(reset, 2000);
+        } else {
+          const url = document.createElement("span");
+          url.className = "copy-url";
+          url.textContent = btn.dataset.copy;
+          out.setAttribute("data-failed", "");
+          out.append("コピーできませんでした: ", url);
+        }
+      });
+    }
   }
 
   // 日付で引く: その日に施行されていた版（施行日がその日以前で最後の版）へ移る。
