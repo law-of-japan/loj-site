@@ -36,5 +36,5 @@ python -m loj_site.build --root .. --out dist --base-path ""
 - 色は`site.css`の意味の変数（`--ink`、`--accent`など）で書き、値はDADSのトークンを参照する。意味の変数や色の組を足したら、暗い配色にも値を与え、`tests/test_contrast.py`の組に加える。
 - 本文の文字は正本のまま出す（字体の「國」「條」等も変えない）。Unicode正規化（NFC等）もかけない。かけると、互換漢字（U+FA19等）が統合漢字に変わる。字を変えずに出すことは`tests/test_characters.py`が確かめる。目次の書き出しのような読む助けは、本文と見た目で区別する。
 - 使う検査器の版を上げるときは、`validator.json`の版と、三つのOSのSHA-256を同じ変更で直す（README「検査器」）。
-- GitHub Actionsのactionは、commitのSHAで固定し、版をコメントで添える。
+- GitHub Actionsのactionは、`uses:`に完全な版のタグ（`@v7.0.1`等）を書き、commitは`.github/workflows/actions.lock`で固定する。`uses:`を変えたら`gh actions-lock`を実行し、`actions.lock`の変更を同じPRに含める。`actions.lock`は手で編集しない（README「GitHub Actions の依存の固定」）。
 - 日本語で、である体で書く。
