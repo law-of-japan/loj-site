@@ -512,3 +512,4 @@
 | issue | 論点 |
 |---|---|
 | [#31](https://github.com/law-of-japan/loj-site/issues/31) | GitHubのアカウントがない人の、誤りの知らせ先 |
+| [#113](https://github.com/law-of-japan/loj-site/issues/113) | 理念と方針を守りながら、リンクコピーボタンの利用を増やす施策（改正・法令ページへの配置、ボタンの順序・文言・見た目等） |
