@@ -71,7 +71,8 @@ jobs:
             - 一般の人が読む画面として、見出しの構造・ランドマーク・リンクの文言・キーボードでの操作が損なわれていないか。
 
             ワークフローと依存:
-            - `.github/workflows` のActionをコミットSHAで固定し、版をコメントで添えているか。
+            - `uses:` を変えたなら、`gh actions-lock` で更新した `.github/workflows/actions.lock` が同じPRに含まれ、手で編集されていないか。
+              コミットは `actions.lock` で固定しているので、`uses:` がコミットSHAでなくタグ等であることは指摘しない。
             - `requirements.txt` の変更に理由があるか。
 
             テストと文書:
