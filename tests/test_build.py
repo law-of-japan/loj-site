@@ -1745,6 +1745,136 @@ class PreviousLaw(unittest.TestCase):
                 model.load_previous({"id": "r1", **data}, {})
 
 
+OLD_PENAL = "yv56z0jf36"
+HAVE_OLD_PENAL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (OLD_PENAL, "loj-registry"))
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_OLD_PENAL, "明治13年布告の刑法・登録台帳のcheckoutがない")
+class OldPenalCodeSite(unittest.TestCase):
+    """明治13年布告の刑法の正本で、廃止の後の適用に特別の定めがある法令を確かめる（docs/policy.md「効力のない法令」）。
+
+    収録を確認したかは正本の側で変わるので、確かめた前と後の両方の表示を、`coverage`を書き換えて確かめる。
+    """
+
+    FIRST, LAST = "bn6djts3", "7xqakwaq"    # 制定時、民法施行法による改正後
+    REPEALED = "1908年（明治41年）10月1日"
+    REMAINS = f'廃止の後も効力のある規定が残っている場合があります（<a href="/base/laws/{OLD_PENAL}/v/{LAST}/#conditions">定めの原文</a>）。'
+
+    @classmethod
+    def build(cls, state):
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        cls.addClassCleanup(shutil.rmtree, out, ignore_errors=True)
+        load = model.load_yaml
+
+        def patched(path):
+            data = load(path)
+            if os.path.basename(path) == "history.yaml":
+                data["coverage"]["state"] = state
+            return data
+        with mock.patch.object(model, "load_yaml", patched):
+            laws, site = b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL], surviving={OLD_PENAL: True}),
+                                  dt.date(2027, 1, 2))
+        return out, laws[0], site
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sites = {state: cls.build(state) for state in ("unconfirmed", "confirmed")}
+
+    def read(self, state, *parts):
+        with open(os.path.join(self.sites[state][0], *parts, "index.html"), encoding="utf-8") as f:
+            return f.read()
+
+    def law(self, state, *parts):
+        return self.read(state, "laws", OLD_PENAL, *parts)
+
+    def test_never_said_to_have_no_effect(self):
+        """一部の規定は廃止の後も効力を持つので、どのページでも、効力がないとも、今の条文とも言わない。"""
+        for state, (out, _, _) in self.sites.items():
+            for d, _, files in os.walk(os.path.join(out, "laws")):
+                for f in files:
+                    with open(os.path.join(d, f), encoding="utf-8") as h:
+                        text = h.read().split('<footer class="site-foot">')[0]
+                    for phrase in ("効力のない", "効力がありません", "効力なし", "今の条文"):
+                        if phrase in text:
+                            self.fail(f"{state}: {os.path.relpath(d, out)}: {phrase}")
+
+    def test_law_page(self):
+        for state in self.sites:
+            with self.subTest(state=state):
+                page = self.law(state)
+                self.assertIn("廃止された法令です</strong>", page)
+                self.assertIn(self.REMAINS, page)
+                self.assertNotIn("場合によって、適用に特別の定めがあります", page)
+                self.assertIn(f'content="刑法（明治十三年太政官布告第三十六号）は、{self.REPEALED}に廃止されました。', page)
+
+    def test_last_text_only_when_confirmed(self):
+        notice = "最後の条文は掲載していない"
+        self.assertIsNone(self.sites["unconfirmed"][1].shown)
+        self.assertIn(notice, self.law("unconfirmed"))
+        self.assertFalse(os.path.exists(os.path.join(self.sites["unconfirmed"][0], "laws", OLD_PENAL, "text")))
+        self.assertEqual(self.sites["confirmed"][1].shown.id, self.LAST)
+        self.assertNotIn(notice, self.law("confirmed"))
+        self.assertIn("廃止された法令の条文です。", self.law("confirmed", "text", "main", "article", "1"))
+
+    def test_bands(self):
+        for state in self.sites:
+            for rev in (self.FIRST, self.LAST):
+                for parts in (("v", rev), ("v", rev, "text", "main", "article", "1")):
+                    with self.subTest(state=state, parts=parts):
+                        self.assertIn(self.REMAINS, self.law(state, *parts))
+        self.assertIn("1882年（明治15年）1月1日に施行された版です。", self.law("unconfirmed", "v", self.FIRST))
+        self.assertIn("から1898年（明治31年）7月16日の前日までの条文です。", self.law("confirmed", "v", self.FIRST))
+        self.assertIn("最後の条文と同じか不明です。", self.law("unconfirmed", "v", self.LAST, "text", "main", "article", "1"))
+
+    def test_conditions(self):
+        page = self.law("unconfirmed", "v", self.LAST)
+        self.assertEqual(page.count('<blockquote class="condition">'), 4)
+        self.assertIn("左ニ記載シタル舊刑法ノ規定ハ當分ノ內刑法施行前ト同一ノ效力ヲ有ス", page)
+
+    def test_lists_and_date_page(self):
+        self.assertIn(f"施行の版まで · {self.REPEALED}廃止</span>", self.read("unconfirmed"))
+        self.assertIn(f"改正1件を記録 · {self.REPEALED}廃止</span>", self.read("confirmed"))
+        self.assertIn(f'<span class="sub">{self.REPEALED}廃止</span>', self.read("unconfirmed", "laws"))
+        self.assertIn(f'data-end="1908-10-01" data-end-text="{self.REPEALED}廃止" data-end-state="すでに廃止されています"', self.law("unconfirmed", "at"))
+
+    def test_deleted_articles(self):
+        self.assertIn("で削除された", self.law("unconfirmed", "v", self.LAST, "text", "main", "article", "35"))
+
+    def test_indexed_pages(self):
+        base = f"https://example.org/base/laws/{OLD_PENAL}/"
+        self.assertEqual([u for u in self.sites["unconfirmed"][2].sitemap if u.startswith(base)], [])
+        self.assertIn(base, self.sites["confirmed"][2].sitemap)
+
+    def test_internal_links_resolve(self):
+        for state, (out, _, _) in self.sites.items():
+            with self.subTest(state=state):
+                self.assertEqual(broken_links(out), [])
+
+
+@pk.needs_validator
+@unittest.skipUnless(HAVE_OLD_PENAL, "明治13年布告の刑法・登録台帳のcheckoutがない")
+class OldPenalCodeWithoutSurvival(unittest.TestCase):
+    """最後の版の適用の条件が、終了の前の改正の経過措置だけの法令（設定が`false`）の表示。正本は明治13年布告の刑法を借りる。"""
+
+    def test_said_to_have_no_effect(self):
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
+        b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL], surviving={OLD_PENAL: False}), dt.date(2027, 1, 2))
+        with open(os.path.join(out, "laws", OLD_PENAL, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn("今は効力のない法令です</strong>", page)
+        self.assertNotIn("効力のある規定が残っている", page)
+        with open(os.path.join(out, "laws", OLD_PENAL, "v", OldPenalCodeSite.LAST, "index.html"), encoding="utf-8") as f:
+            self.assertIn("適用に特別の定めがあります", f.read())
+
+    def test_undeclared_stops(self):
+        out = tempfile.mkdtemp(prefix="loj-site-")
+        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
+        with self.assertRaisesRegex(model.Unsupported, "survivingProvisions"):
+            b.build(ROOT, out, b.Config("https://example.org", "/base", "テスト", [OLD_PENAL]), dt.date(2027, 1, 2))
+
+
 class EndOfLaw(unittest.TestCase):
     """効力の終了の読み取り。表示を決めていない形では止める（docs/policy.md「効力のない法令」）。"""
 
@@ -1785,6 +1915,20 @@ class EndOfLaw(unittest.TestCase):
                               ("後の版", self.history(revisions=h["revisions"] + [later]))):
             with self.subTest(name), self.assertRaises(model.Unsupported):
                 model.load_end(history, self.TODAY)
+
+    def test_survival_is_declared(self):
+        """終了の後も効力が残りうるかは、設定で決める。要るのにない設定、要らない設定では止める。"""
+        end = model.End("1908-10-01", "廃止", {})
+        plain, limited = mock.Mock(conditions=[]), mock.Mock(conditions=[{"text": "条件"}])
+        for declared in (True, False):
+            self.assertIs(model.check_survival("x", end, limited, declared), declared)
+        for e, rev in ((None, None), (None, limited), (end, None), (end, plain)):
+            self.assertIs(model.check_survival("x", e, rev, None), False)
+            for declared in (True, False):
+                with self.assertRaises(model.Unsupported):
+                    model.check_survival("x", e, rev, declared)
+        with self.assertRaisesRegex(model.Unsupported, "survivingProvisions"):
+            model.check_survival("x", end, limited, None)
 
 
 @pk.needs_validator

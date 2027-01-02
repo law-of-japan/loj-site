@@ -14,7 +14,7 @@ import json
 import os
 import shutil
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
@@ -36,6 +36,7 @@ class Config:
     site_name: str
     laws: list[str]
     report_url: str = REPORT_URL    # 誤りを報告するフォーム。`?`を含むこと（サイトは`&page=`で見ていたページのURLを付ける）
+    surviving: dict[str, bool] = field(default_factory=dict)    # 終了の後も効力のある規定が残りうる法令か（docs/policy.md「効力のない法令」）
 
     def url(self, *parts: str) -> str:
         """サイト内のパス。末尾に`/`を付ける（ディレクトリのページ）。"""
@@ -50,7 +51,8 @@ def load_config(path: str, base_path: str | None) -> Config:
     with open(path, encoding="utf-8") as f:
         c = json.load(f)
     bp = c.get("basePath", "") if base_path is None else base_path
-    return Config(c["origin"].rstrip("/"), bp.rstrip("/"), c["siteName"], c["laws"])
+    return Config(c["origin"].rstrip("/"), bp.rstrip("/"), c["siteName"], c["laws"],
+                  surviving=c.get("survivingProvisions", {}))
 
 
 def load_registry(root: str) -> dict[str, dict]:
@@ -238,7 +240,8 @@ def build(root: str, out: str, cfg: Config, today: dt.date):
     """サイトを作る。通信しない。"""
     registry = load_registry(root)
     notes = os.path.join(root, "loj-notes")
-    laws = [model.load_law(root, rid, registry, notes if os.path.isdir(notes) else None, today)
+    laws = [model.load_law(root, rid, registry, notes if os.path.isdir(notes) else None, today,
+                           cfg.surviving.get(rid))
             for rid in cfg.laws]
 
     if os.path.isdir(out):

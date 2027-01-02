@@ -117,9 +117,11 @@
 {% endmacro %}
 
 {# 適用の条件がある版の知らせ。版の全体が条件付きと読める文にしない。条件の原文は版ページの`#conditions`に出す（docs/policy.md「適用の条件がある版」） #}
-{# 効力が終わったことの一文（docs/policy.md「効力のない法令」）。`law_url`は、終わらせた法律のページのURL #}
-{% macro end_text(end, label, law_url) %}
-{{ jp(end.date) }}施行の<a href="{{ law_url }}">{{ label }}</a>で、{{ {'全部改正': '全部が改正されました', '廃止': '廃止されました'}[end.verb] }}。
+{# 効力が終わったことの一文（docs/policy.md「効力のない法令」）。`law_url`は、終わらせた法律のページのURL。
+   `conditions_url`は、最後の版に適用の条件があるときの、その版のページのURL。今も効力のある規定があるかは、正本にない判断なので言わない #}
+{% macro end_text(law, label, law_url, conditions_url) %}
+{{ jp(law.end.date) }}施行の<a href="{{ law_url }}">{{ label }}</a>で、{{ {'全部改正': '全部が改正されました', '廃止': '廃止されました'}[law.end.verb] }}。
+{%- if conditions_url %}ただし、適用に特別の定めがあり、{{ law.end.verb }}の後も効力のある規定が残っている場合があります（<a href="{{ conditions_url }}#conditions">定めの原文</a>）。{% endif %}
 {%- endmacro %}
 {% macro conditions_notice(rev, version_url) %}
 {% if rev.conditions %}
