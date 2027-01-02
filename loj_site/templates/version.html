@@ -47,6 +47,10 @@
 </nav>
 {% endif %}
 
+{# 長い法令では全文の後までたどり着きにくいので、全文の前と後に置く（docs/policy.md「リンクのコピー」） #}
+{% set rev_share = m.share([(cfg.abs('laws', law.rid, 'v', rev.id), m.copy_rev_label(rev))]) %}
+{{ rev_share }}
+
 {% set nav = [] %}
 {% for name, units in rev.unit_groups() %}{% set entries = outline(units) %}{% if entries|selectattr('heading', 'defined')|list %}{% do nav.append((name, entries)) %}{% endif %}{% endfor %}
 {% if nav %}
@@ -82,7 +86,7 @@
 <p class="more">この版を作った改正: <a href="{{ u('laws', law.rid, 'amendments', rev.relation['from']['id']) }}">{{ amending_label(rev.relation) }}</a></p>
 {% endif %}
 
-{{ m.share([(cfg.abs('laws', law.rid, 'v', rev.id), m.copy_rev_label(rev))]) }}
+{{ rev_share }}
 
 <section class="block" id="sources">
   <h2>出典</h2>

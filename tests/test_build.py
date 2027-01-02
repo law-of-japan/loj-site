@@ -159,9 +159,29 @@ class HolidaySite(unittest.TestCase):
             (base + f"v/{cur}/text/main/article/2/", "2020年1月1日施行の版のリンクをコピー")])
         for rev, label in ((old, "1948年7月20日施行の版のリンクをコピー"), (cur, "2020年1月1日施行の版のリンクをコピー")):
             with self.subTest(rev=rev):
-                self.assertEqual(copy_links(self.read("laws", LAW, "v", rev, "index.html")), [(base + f"v/{rev}/", label)])
+                # 全文の前と後
+                self.assertEqual(copy_links(self.read("laws", LAW, "v", rev, "index.html")), [(base + f"v/{rev}/", label)] * 2)
                 self.assertEqual(copy_links(self.read("laws", LAW, "v", rev, *unit, "index.html")),
                                  [(base + f"v/{rev}/text/main/article/2/", label)])
+
+    def test_copy_link_of_the_law(self):
+        html = self.read("laws", LAW, "index.html")
+        self.assertEqual(copy_links(html), [(f"https://example.org/base/laws/{LAW}/", "この法令のリンクをコピー")])
+        self.assertLess(html.index('class="law-text"'), html.index("data-share"))
+        self.assertLess(html.index("data-share"), html.index("<h2>改正の年表</h2>"))
+
+    def test_copy_links_of_an_amendment(self):
+        """改正の全体と、新旧対照の条ごとのリンク。条のリンクは、対照に付けたノードIDを指す（docs/policy.md「リンクのコピー」）。"""
+        html = self.read("laws", LAW, "amendments", "20050520-law-43", "index.html")
+        url = f"https://example.org/base/laws/{LAW}/amendments/20050520-law-43/"
+        self.assertEqual(copy_links(html), [
+            (url, "この改正のリンクをコピー"),
+            (url + "#main/article/2", "第二條の対照のリンクをコピー"),
+            (url + "#main/article/3", "第三條の対照のリンクをコピー")])
+        self.assertLess(html.index("data-share"), html.index("<h2>新旧対照</h2>"))
+        for i in ("2", "3"):
+            self.assertIn(f'<div class="cmp" id="main/article/{i}">', html)
+        self.assertEqual(html.count("data-share"), html.count('class="copied"'))
 
     def test_site_js_marks_of_share_and_date(self):
         """site.jsの使う印（共有・日付で引く）。tests/test_site_js.pyの試験のページはこれと同じ印で作る。"""
@@ -344,7 +364,7 @@ class HolidaySite(unittest.TestCase):
         """改正ページの説明に、LoJによる要約や自動で作った一言を使わない。"""
         noted = self.meta(self.read("laws", LAW, "amendments", "19730412-act-10", "index.html"), "description")
         self.assertNotIn("振替休日", noted)
-        self.assertTrue(noted.endswith("施行）の新旧対照と記録です。"))
+        self.assertTrue(noted.endswith("の改正（1973年（昭和48年）4月12日公布、1973年（昭和48年）4月12日施行）の新旧対照と記録です。"), noted)
         machine = self.meta(self.read("laws", LAW, "amendments", "20140530-law-43", "index.html"), "description")
         self.assertNotIn("山の日", machine)
 
@@ -1003,6 +1023,7 @@ class TextlessRevisionSite(unittest.TestCase):
                 self.assertIn("<p>改正前の本文を収録していないため、新旧対照はありません。</p>", after)
                 self.assertIn("改正前の本文は未収録", after)
                 for page in (html, after):
+                    self.assertRegex(page, r'<meta name="description" content="[^"]*施行）の記録です。">')
                     self.assertNotIn('class="cmp-table"', page)
                     self.assertNotIn("本文の比較から自動で作成", page)
                     self.assertNotIn("変更箇所", page)
@@ -1103,6 +1124,24 @@ class TextlessRevisionSite(unittest.TestCase):
 
 CIVIL = "18960427-law-89"
 HAVE_CIVIL = all(os.path.isdir(os.path.join(ROOT, n)) for n in (CIVIL, "loj-registry"))
+
+
+class AmendmentDescription(unittest.TestCase):
+    """改正ページの説明の公布日（docs/policy.md「検索やSNSで出る説明」）。"""
+
+    def test_promulgation_date(self):
+        site = b.Site(b.Config("https://example.org", "/base", "テスト", []), tempfile.gettempdir(), dt.date(2026, 12, 6))
+        template = site.env.get_template("amendment.html")
+        for promulgated, expected in (
+                ({"value": "2018-06-20"}, "2018年（平成30年）6月20日公布、2020年（令和2年）1月1日施行"),
+                ({"value": "2018-06-20", "verification": {"state": "confirmed"}}, "2018年（平成30年）6月20日公布、2020年（令和2年）1月1日施行"),
+                ({"value": "2018-06-20", "verification": {"state": "unverified"}}, "2020年（令和2年）1月1日施行"),
+                ({}, "2020年（令和2年）1月1日施行")):
+            with self.subTest(promulgated=promulgated):
+                context = template.new_context(dict(law={"title": "甲法"}, rev={"date": "2020-01-01"}, rel={}, compare=[],
+                                                    amending_label=lambda _: "乙法", promulgated=promulgated))
+                self.assertEqual("".join(template.blocks["description"](context)),
+                                 f"乙法による甲法の改正（{expected}）の新旧対照と記録です。")
 
 
 class ChangeSummaryMacro(unittest.TestCase):
