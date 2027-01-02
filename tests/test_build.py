@@ -27,14 +27,14 @@ LAW = "19480720-law-178"
 HAVE = all(os.path.isdir(os.path.join(ROOT, n)) for n in (LAW, "loj-registry", "loj-notes"))
 
 
-@pk.needs_validator
-@unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 def copy_links(html: str) -> list[tuple[str, str]]:
     """リンクをコピーするボタンの(URL, 文言)。押した後の表示は除く。"""
     return [(url, re.sub(r"<[^>]+>", "", label)) for url, label in
             re.findall(r'data-copy="([^"]*)"><span class="copy-label">(.*?)</span><span class="copy-done"', html)]
 
 
+@pk.needs_validator
+@unittest.skipUnless(HAVE, "祝日法・登録台帳・loj-notesのcheckoutがない")
 class HolidaySite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1663,6 +1663,12 @@ class OldBasicActOnEducationSite(unittest.TestCase):
 
     def test_bands(self):
         self.assertIn("今は効力のない法令の、最後の条文の版です。", self.law("v", self.REV))
+        for parts in (("text", "main", "article", "1"), ("v", self.REV, "text", "main", "article", "1")):
+            with self.subTest(parts=parts):
+                page = self.law(*parts)
+                self.assertIn("今は効力のない法令の条文です。", page)
+                self.assertIn('<meta name="description" content="今は効力のない法令の条文。', page)
+        self.assertIn("教育基本法（昭和二十二年法律第二十五号）", re.search("<title>(.*?)</title>", self.law("text", "main", "article", "1"))[1])
 
     def test_copy_link_of_the_last_text(self):
         """最後の条文のページでは、変わることのない版のリンクだけを出す（docs/policy.md「リンクのコピー」）。"""
@@ -1672,12 +1678,6 @@ class OldBasicActOnEducationSite(unittest.TestCase):
                 self.assertEqual(len(links), 1)
                 self.assertTrue(links[0][0].endswith(f"/v/{self.REV}/text/main/article/1/"), links)
                 self.assertRegex(links[0][1], r"^\d+年\d+月\d+日施行の版のリンクをコピー$")
-        for parts in (("text", "main", "article", "1"), ("v", self.REV, "text", "main", "article", "1")):
-            with self.subTest(parts=parts):
-                page = self.law(*parts)
-                self.assertIn("今は効力のない法令の条文です。", page)
-                self.assertIn('<meta name="description" content="今は効力のない法令の条文。', page)
-        self.assertIn("教育基本法（昭和二十二年法律第二十五号）", re.search("<title>(.*?)</title>", self.law("text", "main", "article", "1"))[1])
 
     def test_date_page(self):
         page = self.law("at")
